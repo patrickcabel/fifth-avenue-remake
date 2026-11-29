@@ -76,4 +76,29 @@ async function main(){
   assert.equal((await retryOutbox.run({send:async()=>false})).length,0);
   console.log('PASS: customer confirmation outbox, requested-versus-confirmed times, notified flag, retry lifecycle');
 }
+async function delivery() {
+  const http=require('node:http');
+  const received=[];
+  const server=http.createServer((req,res)=>{let body='';req.on('data',chunk=>{body+=chunk;});req.on('end',()=>{received.push(JSON.parse(body));res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({ok:true}));});});
+  await new Promise(resolve=>{server.listen(0,'127.0.0.1',resolve);});
+  const address=server.address();
+  const port=address && typeof address==='object' ? address.port : 0;
+  const previous=process.env.NOTIFICATION_WEBHOOK_URL;
+  process.env.NOTIFICATION_WEBHOOK_URL='http://127.0.0.1:'+port+'/notifications';
+  try {
+    const outbox=new NotificationOutbox(path.join(dir,'notifications-webhook.json'));
+    const entry=outbox.enqueue({request:{id:'RES-DELIVER',type:'reservation',name:'Delivery Guest',phone:'555-0106',email:'delivery@example.com'},kind:'reservation_confirmed',channel:'email',message:{kind:'reservation_confirmed',requestedDate:futureDate,requestedTime:'19:00',guests:2,confirmedAt:Date.now()}});
+    const sent=await outbox.run({});
+    assert.equal(sent.length,1);
+    assert.equal(outbox.list()[0].status,'sent');
+    assert.equal(outbox.list()[0].attempts,1);
+    assert.equal(received.length,1);
+    assert.equal(received[0].entry.kind,'reservation_confirmed');
+    assert.equal(received[0].entry.to.email,'delivery@example.com');
+  } finally {
+    delete process.env.NOTIFICATION_WEBHOOK_URL;
+    await new Promise(resolve=>{server.closeAllConnections?.();server.close(()=>resolve());});
+  }
+}
+delivery().then(()=>{},(error)=>{console.error(error);process.exitCode=1;}).then(()=>fs.rmSync(dir,{recursive:true,force:true}));
 main().then(()=>{fs.rmSync(dir,{recursive:true,force:true});},(error)=>{fs.rmSync(dir,{recursive:true,force:true});console.error(error);process.exitCode=1;});

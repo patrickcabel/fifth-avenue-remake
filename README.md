@@ -115,8 +115,9 @@ The catalog was extracted from the website; restaurant approval of prices and
 pickup eligibility is still required. Alcohol is excluded. Required dish choices
 are currently entered as item requests for staff review, not validated modifiers.
 Subtotal excludes tax; payments are not connected. Customer confirmations now
-queue through the notification outbox with retries; delivery to a provider is not
-connected yet.
+queue through the notification outbox with retries and deliver through the
+NOTIFICATION_WEBHOOK_URL provider; set that environment value to a webhook
+endpoint to send queued confirmations.
 Do not expose the API publicly. Restart npm run dev after server code changes.
 Run npm test to verify validation, pickup transitions, conflict protection,
 disk persistence, event history, and reservation confirmation.
@@ -144,9 +145,9 @@ no phone number, assistant, or paid call has been created automatically.
 5. Send customer confirmations after committed decisions using an outbox with
    retries. Keep requested and confirmed times separately. Do not report a
    customer as notified until delivery status is known.
-   The outbox with retries, requested-versus-confirmed times, and the notified
-   flag are implemented. Provider delivery is not connected yet, so queued
-   entries retry until a sender is configured.
+   The outbox with retries, requested-versus-confirmed times, the notified
+   flag, and NOTIFICATION_WEBHOOK_URL delivery are implemented. Queued
+   entries retry until delivery succeeds or attempts are exhausted.
 6. Test with the restaurant before routing real calls. Decide pickup
    payment collection, reservation capacity rules, and unattended-request handling.
 

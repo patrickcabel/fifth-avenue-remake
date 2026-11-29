@@ -1,9 +1,16 @@
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
+async function deliverToWebhook(entry) {
+  const url = process.env.NOTIFICATION_WEBHOOK_URL;
+  if (!url) throw new Error('Notification provider is not configured.');
+  const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entry }) });
+  if (!response.ok) throw new Error('Delivery failed with status ' + response.status);
+  return true;
+}
 class NotificationOutbox {
   constructor(file, options = {}) {
     this.file = file;
     this.maxAttempts = Number.isInteger(options.maxAttempts) && options.maxAttempts > 0 ? options.maxAttempts : 3;
-    this.send = options.send || (async () => { throw new Error('Notification provider is not configured.'); });
+    this.send = options.send || deliverToWebhook;
     this.records = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
   }
   list() { return structuredClone(this.records); }
@@ -52,4 +59,4 @@ class NotificationOutbox {
     return sent;
   }
 }
-module.exports = { NotificationOutbox };
+module.exports = { NotificationOutbox, deliverToWebhook };
