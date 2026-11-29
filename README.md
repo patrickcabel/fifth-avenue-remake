@@ -122,6 +122,13 @@ Do not expose the API publicly. Restart npm run dev after server code changes.
 Run npm test to verify validation, pickup transitions, conflict protection,
 disk persistence, event history, and reservation confirmation.
 
+## Production database
+
+Set `DATABASE_URL` to initialize the PostgreSQL schema (`fifth_*` tables) for the
+service desk backend. The local JSON store under `work/data/` remains the active
+record source until the persistence layer is swapped, so local development keeps
+working unchanged.
+
 ## Next implementation milestone
 
 Vapi pickup integration scaffolding is now included. Follow
