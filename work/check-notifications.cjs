@@ -1,0 +1,79 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {ServiceStore}=require('../service-store.cjs');
+const {NotificationOutbox}=require('../notification-outbox.cjs');
+const dir=fs.mkdtempSync(path.join(__dirname,'store-test-notifications-'));
+const futureDate=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
+async function main(){
+  const store=new ServiceStore(path.join(dir,'requests.json'));
+  const delivered=store.update(store.create({type:'order',name:'Pickup Guest',phone:'555-0101',mode:'Pickup',items:[{menuId:'appetizers-22',qty:2,price:1,name:'Fake price',note:'Extra napkins'}]}).id,{revision:1,action:'accept'});
+  assert.equal(delivered.status,'accepted');
+  let entries=store.outbox.list();
+  assert.equal(entries.length,1);
+  assert.equal(entries[0].kind,'order_accepted');
+  assert.equal(entries[0].status,'queued');
+  assert.equal(entries[0].channel,'sms');
+  assert.equal(entries[0].requestId,delivered.id);
+  assert.equal(await store.processNotifications(async()=>true),1);
+  entries=store.outbox.list();
+  assert.equal(entries[0].status,'sent');
+  assert.equal(entries[0].sentAt>0,true);
+  assert.equal(store.list().find(r=>r.id===delivered.id).notified,true);
+  assert.equal(await store.processNotifications(async()=>true),0);
+
+  const ready=store.update(delivered.id,{revision:2,action:'ready'});
+  assert.equal(ready.status,'ready');
+  assert.equal(store.outbox.list().length,2);
+  assert.equal(store.outbox.list()[1].kind,'order_ready');
+  assert.equal(await store.processNotifications(async()=>true),1);
+
+  const reservation=store.create({type:'reservation',name:'Table Guest',phone:'555-0102',guests:4,date:futureDate,time:'19:00'});
+  const confirmed=store.update(reservation.id,{revision:1,action:'accept'});
+  assert.equal(confirmed.status,'confirmed');
+  assert.equal(confirmed.confirmedAt>0,true);
+  entries=store.outbox.list();
+  assert.equal(entries.length,3);
+  assert.equal(entries[2].kind,'reservation_confirmed');
+  assert.equal(entries[2].message.requestedDate,reservation.date);
+  assert.equal(entries[2].message.requestedTime,reservation.time);
+  assert.equal(entries[2].message.confirmedAt,confirmed.confirmedAt);
+  assert.equal(await store.processNotifications(async()=>true),1);
+
+  const declinedReservation=store.create({type:'reservation',name:'Declined Guest',phone:'555-0103',guests:2,date:futureDate,time:'18:00'});
+  assert.equal(store.update(declinedReservation.id,{revision:1,action:'decline',reason:'Fully booked'}).status,'declined');
+  assert.equal(store.outbox.list()[3].kind,'reservation_declined');
+  assert.equal(store.outbox.list()[3].message.reason,'Fully booked');
+  assert.equal(await store.processNotifications(async()=>true),1);
+
+  const cancelledReservation=store.create({type:'reservation',name:'Cancelled Guest',phone:'555-0104',guests:2,date:futureDate,time:'17:00'});
+  assert.equal(store.update(cancelledReservation.id,{revision:1,action:'cancel_reservation',reason:'Private event'}).status,'cancelled');
+  assert.equal(store.outbox.list()[4].kind,'reservation_cancelled');
+  assert.equal(store.outbox.list()[4].message.reason,'Private event');
+  assert.equal(await store.processNotifications(async()=>true),1);
+
+  assert.equal(store.update(delivered.id,{revision:3,action:'complete'}).status,'completed');
+  assert.equal(store.outbox.list().length,5);
+
+  const restarted=new ServiceStore(path.join(dir,'requests.json'));
+  assert.equal(restarted.outbox.list().length,5);
+  assert.equal(restarted.list().find(r=>r.id===delivered.id).notified,true);
+
+  const retryOutbox=new NotificationOutbox(path.join(dir,'notifications-retry.json'),{send:async()=>false});
+  const retried=retryOutbox.enqueue({request:{id:'RES-RETRY',type:'reservation',name:'Retry Guest',phone:'555-0105',email:''},kind:'reservation_confirmed',channel:'email',message:{}});
+  assert.equal((await retryOutbox.run({send:async()=>false})).length,0);
+  let record=retryOutbox.list()[0];
+  assert.equal(record.id,retried.id);
+  assert.equal(record.status,'queued');
+  assert.equal(record.attempts,1);
+  await retryOutbox.run({send:async()=>false});
+  record=retryOutbox.list()[0];
+  assert.equal(record.attempts,2);
+  assert.equal(record.status,'queued');
+  await retryOutbox.run({send:async()=>false});
+  record=retryOutbox.list()[0];
+  assert.equal(record.attempts,3);
+  assert.equal(record.status,'failed');
+  assert.ok(record.lastError);
+  assert.equal((await retryOutbox.run({send:async()=>false})).length,0);
+  console.log('PASS: customer confirmation outbox, requested-versus-confirmed times, notified flag, retry lifecycle');
+}
+main().then(()=>{fs.rmSync(dir,{recursive:true,force:true});},(error)=>{fs.rmSync(dir,{recursive:true,force:true});console.error(error);process.exitCode=1;});

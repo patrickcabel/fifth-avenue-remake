@@ -112,7 +112,7 @@
       $("#decline-reason").value = ""; $("#decline-reason").setCustomValidity("");
       $("#decline-dialog").showModal(); $("#decline-reason").focus(); return;
     }
-    if (await decide(r, action)) notify(r.id + " updated. Customer notifications are not connected yet.");
+    if (await decide(r, action)) notify(r.id + " updated. Customer confirmation queued.");
   });
   $("#cancel-decline").addEventListener("click", () => $("#decline-dialog").close());
   $("#decline-form").addEventListener("submit", async event => {
@@ -120,7 +120,7 @@
     const reason = $("#decline-reason").value.trim();
     if (!reason) { $("#decline-reason").setCustomValidity("Enter a reason."); $("#decline-reason").reportValidity(); return; }
     if (await decide(decliningId, decliningId.action, {reason})) {
-      $("#decline-dialog").close(); notify("Decision saved. No customer notification sent.");
+      $("#decline-dialog").close(); notify("Decision saved. Customer notification queued.");
     }
   });
   $("#decline-reason").addEventListener("input", event => event.target.setCustomValidity(""));

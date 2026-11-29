@@ -3,6 +3,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const {MenuStore} = require('./menu-store.cjs');
 const {PickupSettings} = require('./pickup-settings.cjs');
+const {NotificationOutbox} = require('./notification-outbox.cjs');
 const {validateEdit,localNow}=require('./reservation-validation.cjs');
 const {ReservationRules}=require('./reservation-rules.cjs');
 class ServiceStore {
@@ -11,6 +12,7 @@ class ServiceStore {
     this.reservationRules=new ReservationRules(path.join(path.dirname(file),'reservation-rules.json'));
     this.menu = new MenuStore(path.join(path.dirname(file),'menu-availability.json'));
     this.pickup = new PickupSettings(path.join(path.dirname(file),'pickup-settings.json'));
+    this.outbox = new NotificationOutbox(path.join(path.dirname(file),'notifications.json'));
     this.records = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
   }
   list() { return structuredClone(this.records); }
@@ -47,6 +49,7 @@ class ServiceStore {
     if (typeof input.name !== 'string' || !input.name.trim() || input.name.length > 100) throw new Error('Customer name is required.');
     if (typeof input.phone !== 'string' || !/^[+\d ()-]{7,25}$/.test(input.phone)) throw new Error('A valid phone number is required.');
     const r = {id:(input.type === 'order' ? 'ORD-' : 'RES-') + crypto.randomUUID().slice(0,8).toUpperCase(), type:input.type, name:input.name.trim(), phone:input.phone, note:String(input.note || '').slice(0,1000), status:'pending', createdAt:Date.now(), revision:1, events:[]};
+    if(typeof input.email === 'string' && input.email.trim()) r.email = input.email.trim().slice(0,254);
     if(requestKey) {r.requestKey=requestKey;r.fingerprint=fingerprint;}
     if(context.source === 'vapi') {r.vapiCallId=context.callId;}
     if (r.type === 'order') {
@@ -115,6 +118,7 @@ class ServiceStore {
       if(r.type==='reservation'){const check=this.reservationCheck(r);if(!check.allowed)throw Error(check.warnings.join(' '));}
       r.status = r.type === 'order' ? 'accepted' : 'confirmed';
       r.acceptedAt = at;
+      if (r.type === 'reservation') r.confirmedAt = at;
       if (r.type === 'order') r.readyAt = at + r.minutes * 60000;
     } else if (input.action === 'ready' && r.type === 'order' && r.status === 'accepted') {
       r.status = 'ready'; r.markedReadyAt = at;
@@ -126,7 +130,41 @@ class ServiceStore {
     } else { const e = new Error('This action is not available for the current status.'); e.status = 409; throw e; }
     r.revision++;
     r.events.push({action:input.action, at, ...(context.actor?{actor:context.actor}:{}), ...(change || {}), ...(input.action === 'time' ? {minutes:r.minutes} : {}), ...(r.reason ? {reason:r.reason} : {})});
+    this.enqueueCustomerNotifications(r, input.action, at);
     this.commit(records); return r;
   }
+  customerNotificationKind(r, action) {
+    if (r.type === 'reservation') {
+      if (action === 'accept') return 'reservation_confirmed';
+      if (action === 'decline') return 'reservation_declined';
+      if (action === 'cancel' || action === 'cancel_reservation') return 'reservation_cancelled';
+      return null;
+    }
+    if (r.type === 'order') {
+      if (action === 'accept') return 'order_accepted';
+      if (action === 'ready') return 'order_ready';
+      return null;
+    }
+    return null;
+  }
+  customerNotificationMessage(r, kind, at) {
+    if (kind === 'reservation_confirmed') return {kind, requestedDate: r.date, requestedTime: r.time, guests: r.guests, confirmedAt: r.confirmedAt || at};
+    if (kind === 'reservation_declined') return {kind, requestedDate: r.date, requestedTime: r.time, reason: r.reason, declinedAt: at};
+    if (kind === 'reservation_cancelled') return {kind, requestedDate: r.date, requestedTime: r.time, reason: r.cancellationReason, cancelledAt: r.cancelledAt};
+    if (kind === 'order_accepted') return {kind, minutes: r.minutes, acceptedAt: r.acceptedAt, readyAt: r.readyAt || r.acceptedAt + r.minutes * 60000};
+    if (kind === 'order_ready') return {kind, minutes: r.minutes, acceptedAt: r.acceptedAt, readyAt: r.readyAt || r.acceptedAt + r.minutes * 60000};
+    return {kind};
+  }
+  enqueueCustomerNotifications(r, action, at = Date.now()) {
+    const kind = this.customerNotificationKind(r, action);
+    if (!kind) return;
+    this.outbox.enqueue({ request: r, kind, channel: r.type === 'order' ? 'sms' : 'email', message: this.customerNotificationMessage(r, kind, at) });
+  }
+  markNotified(id) {
+    const r = this.records.find((x) => x.id === id);
+    if (r) { r.notified = true; this.commit(this.records); }
+    return r;
+  }
+  async processNotifications(send) { const delivered = await this.outbox.run({ send }); for (const entry of delivered) this.markNotified(entry.requestId); return delivered.length; }
 }
 module.exports = {ServiceStore};

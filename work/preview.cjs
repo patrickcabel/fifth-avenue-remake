@@ -22,6 +22,7 @@ const publish = () => {changeRevision++;subscribers.forEach(client => client.wri
 function sweepNoShows(){try{if(store.autoCancelNoShows())publish();}catch{console.error('Automatic reservation cancellation could not save. It will retry.');}}
 sweepNoShows();
 const noShowTimer=setInterval(sweepNoShows,30000);noShowTimer.unref?.();
+const notificationTimer=setInterval(async()=>{try{await store.processNotifications();}catch{console.error('Automatic notification retry could not save.');}},15000);notificationTimer.unref?.();
 // Separate listener: forward only port 3002 to Vapi, never the staff dashboard.
 const {createWebhookServer} = require('../vapi-webhook.cjs');
 const webhook=createWebhookServer(store,publish,process.env.VAPI_WEBHOOK_SECRET);
@@ -83,6 +84,7 @@ http.createServer(async (req, res) => {
     if(req.method==='GET' && name==='/api/staff/accounts')return json(200,auth.codes.list());
     if(req.method==='GET' && name==='/api/updates')return json(200,{boot,revision:changeRevision,sourceRevision});
     if (req.method === 'GET' && name === '/api/requests') {sweepNoShows();return json(200,store.list().map(r=>r.type==='reservation'&&['pending','confirmed'].includes(r.status)?{...r,reservationCheck:store.reservationCheck(r)}:r));}
+    if (req.method === 'GET' && name === '/api/notifications') return json(200,store.outbox.list());
     if(req.method==='GET' && name==='/api/backups')return json(200,backups.status());
     if(req.method==='GET' && name==='/api/reservation-rules')return json(200,store.reservationRules.get());
     if (req.method === 'GET' && name === '/api/pickup-status') return json(200,store.pickup.get());
