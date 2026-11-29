@@ -7,6 +7,8 @@ const demo=hosting.publicOrigin?new DemoAccess(process.env.DEMO_PASSWORD):null;
 const root = path.resolve(__dirname, '..');
 const {ServiceStore} = require('../service-store.cjs');
 const store = new ServiceStore(process.env.DATA_FILE || path.join(root, 'work', 'data', 'requests.json'));
+const {initDatabase}=require('../database.cjs');
+if(hosting.databaseUrl){initDatabase(hosting.databaseUrl).then(()=>console.log('Database schema ready.')).catch((error)=>console.error('Database startup failed. Continue with local records: '+error.message));}
 const {StaffAuth}=require('../staff-auth.cjs');
 const auth=new StaffAuth(path.join(path.dirname(store.file),'staff-account.json'));
 auth.secureCookies=!!hosting.publicOrigin;

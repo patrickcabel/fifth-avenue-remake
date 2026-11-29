@@ -6,6 +6,6 @@ function hostingConfig(env){
   if(supplied){const url=new URL(supplied);if(url.protocol!=='https:')throw Error('Hosted access requires an HTTPS public origin.');publicOrigin=url.origin;}
   if(env.RENDER==='true'&&!publicOrigin)throw Error('RENDER_EXTERNAL_URL or PUBLIC_ORIGIN is required.');
   const origins=new Set(['http://localhost:'+port,'http://127.0.0.1:'+port,...(publicOrigin?[publicOrigin]:[])]);
-  return {port,publicOrigin,demoMode:env.DEMO_MODE==='true',allowedHosts:new Set([...origins].map(o=>new URL(o).host)),allowedOrigins:origins};
+  return {port,publicOrigin,demoMode:env.DEMO_MODE==='true',allowedHosts:new Set([...origins].map(o=>new URL(o).host)),allowedOrigins:origins,databaseUrl:env.DATABASE_URL || null};
 }
 module.exports={hostingConfig};

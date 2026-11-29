@@ -1,0 +1,95 @@
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS fifth_requests (
+  id TEXT PRIMARY KEY,
+  type TEXT NOT NULL,
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  email TEXT,
+  note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL,
+  guests INTEGER,
+  date TEXT,
+  time TEXT,
+  table_count INTEGER,
+  duration_minutes INTEGER,
+  mode TEXT,
+  minutes INTEGER,
+  address TEXT,
+  vapi_call_id TEXT,
+  request_key TEXT,
+  fingerprint TEXT,
+  confirmed_at BIGINT,
+  accepted_at BIGINT,
+  ready_at BIGINT,
+  arrived_at BIGINT,
+  no_show_at BIGINT,
+  cancelled_at BIGINT,
+  cancellation_reason TEXT,
+  notified BOOLEAN,
+  source TEXT,
+  timezone TEXT,
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT,
+  revision INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS fifth_request_events (
+  id BIGSERIAL PRIMARY KEY,
+  request_id TEXT NOT NULL,
+  action TEXT NOT NULL,
+  at BIGINT NOT NULL,
+  actor TEXT,
+  actor_code TEXT,
+  actor_id TEXT,
+  reason TEXT,
+  minutes INTEGER,
+  payload JSONB
+);
+CREATE INDEX IF NOT EXISTS fifth_request_events_request_id ON fifth_request_events (request_id, at);
+CREATE TABLE IF NOT EXISTS fifth_order_items (
+  id BIGSERIAL PRIMARY KEY,
+  request_id TEXT NOT NULL REFERENCES fifth_requests (id) ON DELETE CASCADE,
+  menu_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  qty INTEGER NOT NULL,
+  price INTEGER NOT NULL,
+  note TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS fifth_menu_items (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  price INTEGER NOT NULL,
+  available BOOLEAN NOT NULL DEFAULT true,
+  revision INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS fifth_outbox (
+  id TEXT PRIMARY KEY,
+  request_id TEXT,
+  kind TEXT NOT NULL,
+  channel TEXT NOT NULL,
+  to TEXT,
+  message TEXT,
+  status TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  max_attempts INTEGER NOT NULL DEFAULT 3,
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT,
+  sent_at BIGINT,
+  last_error TEXT
+);
+CREATE TABLE IF NOT EXISTS fifth_reservation_rules (
+  id BOOLEAN PRIMARY KEY DEFAULT true,
+  revision INTEGER NOT NULL DEFAULT 0,
+  total_tables INTEGER,
+  walk_in_tables INTEGER,
+  duration_minutes INTEGER NOT NULL DEFAULT 120,
+  no_show_minutes INTEGER NOT NULL DEFAULT 15,
+  hours JSONB NOT NULL DEFAULT '[]',
+  default_hours_applied BOOLEAN NOT NULL DEFAULT false
+);
+`;
+let pool = null;
+async function createPool(url) { const { Pool } = require('pg'); pool = new Pool({ connectionString: url }); return pool; }
+async function initDatabase(url) { const p = await createPool(url); await p.query(SCHEMA); return p; }
+async function closeDatabase() { if (pool) { const p = pool; pool = null; await p.end(); } }
+function isDatabaseConfigured(env) { return Boolean((env || process.env).DATABASE_URL); }
+module.exports = { createPool, initDatabase, closeDatabase, isDatabaseConfigured, SCHEMA };
