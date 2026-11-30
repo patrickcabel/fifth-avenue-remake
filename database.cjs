@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS fifth_outbox (
   request_id TEXT,
   kind TEXT NOT NULL,
   channel TEXT NOT NULL,
-  to TEXT,
+  recipient TEXT,
   message TEXT,
   status TEXT NOT NULL,
   attempts INTEGER NOT NULL DEFAULT 0,

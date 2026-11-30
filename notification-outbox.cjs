@@ -20,7 +20,7 @@ class NotificationOutbox {
     if (this.backend === 'postgres') {
       const pool = this.pool;
       pool.query('DELETE FROM fifth_outbox');
-      const insert = this.records.length ? 'INSERT INTO fifth_outbox (id, request_id, kind, channel, to, message, status, attempts, max_attempts, created_at, updated_at, sent_at, last_error) VALUES ' + this.records.map(r => '(' + [r.id,r.requestId,r.kind,r.channel,r.to,r.message,r.status,r.attempts,r.maxAttempts,r.createdAt,r.updatedAt,r.sentAt,r.lastError].map(v => v === null || v === undefined ? 'NULL' : typeof v === 'number' ? String(v) : (typeof v === 'string' ? "'" + v.replace(/'/g, "''") + "'" : 'NULL')).join(',') + ')').join(',') + ';' : 'SELECT 1;';
+      const insert = this.records.length ? 'INSERT INTO fifth_outbox (id, request_id, kind, channel, recipient, message, status, attempts, max_attempts, created_at, updated_at, sent_at, last_error) VALUES ' + this.records.map(r => '(' + [r.id,r.requestId,r.kind,r.channel,r.to,r.message,r.status,r.attempts,r.maxAttempts,r.createdAt,r.updatedAt,r.sentAt,r.lastError].map(v => v === null || v === undefined ? 'NULL' : typeof v === 'number' ? String(v) : (typeof v === 'string' ? "'" + v.replace(/'/g, "''") + "'" : 'NULL')).join(',') + ')').join(',') + ';' : 'SELECT 1;';
       return pool.query(insert);
     }
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
