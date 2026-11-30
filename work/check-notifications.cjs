@@ -57,8 +57,15 @@ async function main(){
   assert.equal(store.update(delivered.id,{revision:3,action:'complete'}).status,'completed');
   assert.equal(store.outbox.list().length,5);
 
+  const cancelledOrder=store.create({type:'order',name:'Cancel Guest',phone:'555-0107',mode:'Pickup',items:[{menuId:'appetizers-22',qty:1}]});
+  assert.equal(store.update(cancelledOrder.id,{revision:1,action:'cancel_order',reason:'Changed plans'}).status,'cancelled');
+  const cancelledEntry=store.outbox.list().find(entry=>entry.requestId===cancelledOrder.id);
+  assert.equal(cancelledEntry.kind,'order_cancelled');
+  assert.equal(cancelledEntry.message.reason,'Changed plans');
+  assert.equal(await store.processNotifications(async()=>true),1);
+
   const restarted=new ServiceStore(path.join(dir,'requests.json'));
-  assert.equal(restarted.outbox.list().length,5);
+  assert.equal(restarted.outbox.list().length,6);
   assert.equal(restarted.list().find(r=>r.id===delivered.id).notified,true);
 
   const retryOutbox=new NotificationOutbox(path.join(dir,'notifications-retry.json'),{send:async()=>false});
@@ -78,7 +85,7 @@ async function main(){
   assert.equal(record.status,'failed');
   assert.ok(record.lastError);
   assert.equal((await retryOutbox.run({send:async()=>false})).length,0);
-  console.log('PASS: customer confirmation outbox, requested-versus-confirmed times, notified flag, retry lifecycle');
+  console.log('PASS: customer confirmation outbox, requested-versus-confirmed times, notified flag, order cancellation notice, retry lifecycle');
 }
 async function delivery() {
   const http=require('node:http');

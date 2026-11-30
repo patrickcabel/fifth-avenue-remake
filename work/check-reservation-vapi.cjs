@@ -25,6 +25,17 @@ try {
   const lookup={name:'test',phone:'+1 (403) 555-0101'};
   assert.equal(JSON.parse(call('get_reservation_status',lookup,'callback').result).status,'confirmed');
   assert.ok(call('get_reservation_status',{...lookup,phone:'4035559999'},'callback').error);
+  const cancelArgs={...args,time:'12:00',name:'Cancel Guest',phone:'403-555-0199'};
+  const cancelTarget=JSON.parse(call('submit_reservation_request',cancelArgs,'cancel-booking').result);
+  assert.ok(call('cancel_reservation',{name:'Cancel Guest',phone:'403-555-0199',customerConfirmed:false},'cancel-booking').error);
+  const cancelledReservation=JSON.parse(call('cancel_reservation',{name:'cancel guest',phone:'+1 (403) 555-0199',customerConfirmed:true,reason:'Plans changed'},'cancel-callback').result);
+  assert.equal(cancelledReservation.status,'cancelled');
+  assert.equal(cancelledReservation.cancelled,true);
+  assert.match(cancelledReservation.customerMessage,/has been cancelled/);
+  assert.equal(store.list().find(r=>r.id===cancelTarget.reservationId).cancellationReason,'Plans changed');
+  const cancelledAgain=JSON.parse(call('cancel_reservation',{name:'Cancel Guest',phone:'403-555-0199',customerConfirmed:true},'cancel-callback').result);
+  assert.equal(cancelledAgain.alreadyCancelled,true);
+  assert.match(cancelledAgain.customerMessage,/already cancelled/);
   const second=JSON.parse(call('submit_reservation_request',{...args,time:'18:00'},'another-booking-call').result);
   const multiple=JSON.parse(call('get_reservation_status',lookup,'callback').result);
   assert.equal(multiple.found,true);assert.equal(multiple.needsSelection,true);assert.equal(multiple.candidates.length,2);
@@ -34,6 +45,9 @@ try {
   store.pickup.update({revision:0,paused:true});
   const third=JSON.parse(call('submit_reservation_request',{...args,time:'17:00'},'paused-pickup-call').result);
   assert.equal(third.status,'pending');
+  store.update(third.reservationId,{revision:1,action:'accept'});
+  store.update(third.reservationId,{revision:2,action:'arrive'});
+  assert.match(call('cancel_reservation',{name:'Test Guest',phone:'403-555-0101',reservationId:third.reservationId,customerConfirmed:true},'cancel-arrived').error,/no longer be cancelled/);
   assert.ok(call('get_current_order_status',{},'booking-call').error);
   store=new ServiceStore(path.join(dir,'requests.json'));
   assert.equal(JSON.parse(call('get_reservation_status',{...lookup,reservationId:request.reservationId},'restart-callback').result).status,'confirmed');
@@ -45,5 +59,5 @@ try {
   assert.ok(call('submit_reservation_request',args,'full-slot-submit').error);
   store.reservationRules.update({...store.reservationRules.get(),hours:Array.from({length:7},()=>({closed:true}))});
   assert.equal(JSON.parse(call('check_reservation_slot',{date,time:'21:00',guests:4},'closed-slot-check').result).allowed,false);
-  console.log('PASS: Vapi reservation context, approval guard, idempotency, date validation, confirmation/decline, callback verification, selection, restart, independence from pickup pause');
+  console.log('PASS: Vapi reservation context, approval guard, idempotency, date validation, confirmation/decline, caller reservation cancellation, callback verification, selection, restart, independence from pickup pause');
 }finally{fs.rmSync(dir,{recursive:true,force:true});}

@@ -19,6 +19,41 @@ function normalizeName(value) {
     ? value.normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('en-CA') : '';
 }
 
+const supplied = value => value !== undefined && value !== null && !(typeof value === 'string' && !value.trim());
+
+// Shared order lookup for status and cancellation: same-call by call ID, or a
+// callback verified with the customer name and original phone number.
+function locateOrder(store, args, callId, normalizeName, normalizePhone) {
+  const hasSelection = supplied(args.orderId);
+  const callbackLookup = supplied(args.name) || hasSelection || supplied(args.phone);
+  if (!callbackLookup) {
+    const order = store.list().find(r => r.type === 'order' && r.vapiCallId === callId);
+    if (!order) return {error:'For an order from a previous call, ask for the customer name and callback phone number, then call this tool with both.'};
+    return {order};
+  }
+  const name = normalizeName(args.name);
+  const phone = normalizePhone(args.phone);
+  if (!name || !phone) return {error:'Please provide the customer name and callback phone number used when placing the order.'};
+  const phoneMatches = store.list().filter(r => r.type === 'order' && normalizePhone(r.phone) === phone);
+  let matches = phoneMatches.filter(r => normalizeName(r.name) === name);
+  if (!matches.length && !name.includes(' ')) {
+    const firstNameMatches = phoneMatches.filter(r => normalizeName(r.name).split(' ')[0] === name);
+    if (new Set(firstNameMatches.map(r => normalizeName(r.name))).size > 1) return {error:'Please confirm the full name used when placing the order.'};
+    matches = firstNameMatches;
+  }
+  if (hasSelection) {
+    if (typeof args.orderId !== 'string') return {error:'Invalid order selection.'};
+    const selection = args.orderId.trim().toUpperCase();
+    matches = matches.filter(r => r.id === selection);
+  } else {
+    const active = matches.filter(r => ['pending','accepted','ready'].includes(r.status));
+    if (active.length) matches = active;
+  }
+  if (!matches.length) return {error:'Unable to verify an order with those details. Please check the name and phone number or contact restaurant staff.'};
+  if (matches.length > 1) return {needsSelection:true, matches};
+  return {order:matches[0]};
+}
+
 function summarizeOrder(r, now = Date.now()) {
   const hasEstimate = ['accepted','ready'].includes(r.status) && Number.isFinite(r.readyAt);
   const localTime = hasEstimate ? new Intl.DateTimeFormat('en-CA', {
@@ -37,6 +72,7 @@ function summarizeOrder(r, now = Date.now()) {
       : 'The restaurant accepted your order, but no pickup time is available. Please check with staff.';
   } else if (r.status === 'ready') customerMessage = 'Your order is ready for pickup at the restaurant.';
   else if (r.status === 'completed') customerMessage = 'This order has been marked collected.';
+  else if (r.status === 'cancelled') customerMessage = 'This order was cancelled.'+(r.cancellationReason ? ' Reason: '+r.cancellationReason : '');
   else if (r.status === 'declined') customerMessage = 'The restaurant declined this order.'+(r.reason ? ' Reason provided: '+r.reason : '');
   return {
     found:true,needsSelection:false,lookupOutcome:'order_found',orderId:r.id,orderReference:r.id,status:r.status,subtotalCents:r.subtotal,currency:'CAD',
@@ -69,6 +105,7 @@ function handleTools(store, payload, publish = () => {}, audit = () => {}) {
         case 'get_reservation_context':
         case 'check_reservation_slot':
         case 'submit_reservation_request':
+        case 'cancel_reservation':
         case 'get_reservation_status':
           result=handleReservationTool(store,tool.function.name,args,callId,publish,normalizeName,normalizePhone);
           break;
@@ -106,6 +143,40 @@ function handleTools(store, payload, publish = () => {}, audit = () => {}) {
           }, {source:'vapi', callId});
           if (!existing) publish();
           result=summarizeOrder(order);
+          break;
+        }
+        case 'cancel_pickup_order': {
+          if (args.customerConfirmed !== true) throw Error('Read back the order and obtain the caller’s explicit confirmation before cancelling it.');
+          const found = locateOrder(store, args, callId, normalizeName, normalizePhone);
+          if (found.error) throw Error(found.error);
+          if (found.needsSelection) {
+            result = {
+              found:true,needsSelection:true,status:'selection_required',
+              candidates:found.matches.sort((a,b)=>b.createdAt-a.createdAt).slice(0,5).map(r=>({
+                orderId:r.id,
+                placedAtLocal:new Intl.DateTimeFormat('en-CA',{timeZone:'America/Edmonton',month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}).format(r.createdAt),
+                itemSummary:(r.items||[]).slice(0,3).map(i=>i.qty+' × '+i.name).join(', '),
+                status:r.status
+              })),
+              customerMessage:'I found more than one order under that name and phone number. Which one would you like to cancel?',
+              instruction:'Matching orders WERE found. Ask the caller to identify the order by placement time or items, then call cancel_pickup_order again with the SAME verified name and phone plus that orderId and customerConfirmed true. Never guess.'
+            };
+            break;
+          }
+          const order = found.order;
+          if (order.status === 'cancelled') {
+            result = {...summarizeOrder(order), alreadyCancelled:true, customerMessage:'This order is already cancelled. Nothing else is needed.'};
+            break;
+          }
+          if (!['pending','accepted'].includes(order.status)) {
+            throw Error(order.status === 'ready'
+              ? 'This order is already ready for pickup, so it cannot be cancelled by phone. Ask the caller to contact the restaurant directly.'
+              : 'This order can no longer be cancelled by phone. Ask the caller to contact the restaurant directly.');
+          }
+          const reason = typeof args.reason === 'string' && args.reason.trim() ? args.reason.trim().slice(0,300) : 'Cancelled by the customer by phone.';
+          const cancelled = store.update(order.id, {revision:order.revision, action:'cancel_order', reason});
+          publish();
+          result = {...summarizeOrder(cancelled), cancelled:true, customerMessage:'Order '+cancelled.id+' has been cancelled. Nothing will be prepared and no payment was taken.'};
           break;
         }
         case 'get_current_order_status': {
@@ -194,7 +265,7 @@ function createWebhookServer(store, publish, secret) {
       } catch (error) {
         console.error('Vapi tool save failed: ' + error.message);
         const names=new Map((payload?.message?.toolCallList || []).map(tool=>[tool.id,tool.function?.name]));
-        const mutating=new Set(['submit_reservation_request','submit_pickup_order']);
+        const mutating=new Set(['submit_reservation_request','submit_pickup_order','cancel_reservation','cancel_pickup_order']);
         for (const item of result.results) {
           if (!item.error && mutating.has(names.get(item.toolCallId))) {
             delete item.result;

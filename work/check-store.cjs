@@ -33,6 +33,12 @@ try {
   const ready=store.update(r.id,{revision:accepted.revision,action:'ready'});
   const collected=store.update(r.id,{revision:ready.revision,action:'complete'});
   assert.equal(collected.status,'completed');
+  const cancelTarget=store.create({...input,name:'Cancel Guest',phone:'555-0199'});
+  assert.throws(()=>store.update(cancelTarget.id,{revision:1,action:'cancel_order',reason:' '}),/reason/);
+  const cancelled=store.update(cancelTarget.id,{revision:1,action:'cancel_order',reason:'Changed plans'});
+  assert.equal(cancelled.status,'cancelled');
+  assert.equal(cancelled.cancellationReason,'Changed plans');
+  assert.throws(()=>store.update(cancelTarget.id,{revision:cancelled.revision,action:'cancel_order'}),/not available/);
   const reopened=new ServiceStore(file);
   assert.equal(reopened.list().find(i=>i.id===r.id).status,'completed');
   assert.equal(reopened.list().find(i=>i.id===r.id).events.length,5);
@@ -68,5 +74,5 @@ try {
   restarted.menu.update(dish.id,{revision:soldOut.revision,available:true});
   assert.equal(restarted.create(input).subtotal,800);
   assert.throws(()=>restarted.menu.update(dish.id,{revision:2,available:'yes'}),/true or false/);
-  console.log('PASS: validation, pickup-only intake, conflict protection, pickup lifecycle, durable restart, event log, reservation confirmation');
+  console.log('PASS: validation, pickup-only intake, conflict protection, pickup lifecycle, order cancellation, durable restart, event log, reservation confirmation');
 } finally { fs.rmSync(dir,{recursive:true,force:true}); }

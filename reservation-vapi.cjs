@@ -1,16 +1,43 @@
 const crypto=require('node:crypto');
 const {validateEdit}=require('./reservation-validation.cjs');
-function reservationSummary(r) {
+function reservationWhen(r) {
   const date=new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',weekday:'long',year:'numeric',month:'long',day:'numeric'}).format(new Date(r.date+'T12:00:00Z'));
   const [hour,minute]=r.time.split(':').map(Number);
   const time=(hour%12 || 12)+':'+String(minute).padStart(2,'0')+(hour<12?' AM':' PM');
-  let customerMessage='Your reservation request for '+r.guests+' guests on '+date+' at '+time+' Calgary time is waiting for restaurant approval. It is not confirmed yet.';
-  if(r.status==='confirmed') customerMessage='The restaurant confirmed your reservation for '+r.guests+' guests on '+date+' at '+time+' Calgary time.';
+  return {dateText:date,timeText:time};
+}
+function reservationSummary(r) {
+  const {dateText,timeText}=reservationWhen(r);
+  let customerMessage='Your reservation request for '+r.guests+' guests on '+dateText+' at '+timeText+' Calgary time is waiting for restaurant approval. It is not confirmed yet.';
+  if(r.status==='confirmed') customerMessage='The restaurant confirmed your reservation for '+r.guests+' guests on '+dateText+' at '+timeText+' Calgary time.';
   if(r.status==='declined') customerMessage='The restaurant declined your reservation request.'+(r.reason?' Reason provided: '+r.reason:'');
-  if(r.status==='cancelled') customerMessage='The restaurant marked this reservation as cancelled.'+(r.cancellationReason?' Reason provided: '+r.cancellationReason:'');
+  if(r.status==='cancelled') customerMessage='This reservation is cancelled.'+(r.cancellationReason?' Reason provided: '+r.cancellationReason:'');
   if(r.status==='arrived') customerMessage='The restaurant has marked the guests as arrived for this reservation.';
   if(r.status==='no_show') customerMessage='The restaurant has marked this reservation as a no-show. Please contact staff if this is incorrect.';
   return {found:true,needsSelection:false,reservationId:r.id,status:r.status,date:r.date,time:r.time,guests:r.guests,timezone:'America/Edmonton',customerMessage};
+}
+function supplied(v){return v!==undefined&&v!==null&&!(typeof v==='string'&&!v.trim());}
+function locateReservation(store,args,callId,normalizeName,normalizePhone){
+  if(supplied(args.name)||supplied(args.phone)||supplied(args.reservationId)) {
+    const customer=normalizeName(args.name),phone=normalizePhone(args.phone);
+    if(!customer||!phone) throw Error('Provide the reservation name and original callback phone number as strings.');
+    const records=store.list().filter(r=>r.type==='reservation'&&normalizePhone(r.phone)===phone);
+    let matches=records.filter(r=>normalizeName(r.name)===customer);
+    if(!matches.length&&!customer.includes(' ')) {
+      matches=records.filter(r=>normalizeName(r.name).split(' ')[0]===customer);
+      if(new Set(matches.map(r=>normalizeName(r.name))).size>1) throw Error('Please confirm the full name used for the reservation.');
+    }
+    if(supplied(args.reservationId)) {
+      if(typeof args.reservationId!=='string')throw Error('Invalid reservation selection.');
+      matches=matches.filter(r=>r.id===args.reservationId.trim().toUpperCase());
+    }
+    if(!matches.length)throw Error('No reservation matched those details. Check the name and phone or contact staff.');
+    if(matches.length>1)return {needsSelection:true,matches};
+    return {reservation:matches[0]};
+  }
+  const reservation=store.list().find(r=>r.type==='reservation'&&r.vapiCallId===callId);
+  if(!reservation)throw Error('For a reservation from an earlier call, ask for the reservation name and callback number, then send both.');
+  return {reservation};
 }
 function handleReservationTool(store,name,args,callId,publish,normalizeName,normalizePhone) {
   if(name==='get_reservation_context') {
@@ -31,29 +58,29 @@ function handleReservationTool(store,name,args,callId,publish,normalizeName,norm
     if(!existing)publish();
     return reservationSummary(r);
   }
+  if(name==='cancel_reservation') {
+    if(args.customerConfirmed!==true) throw Error('Read back the reservation and obtain the caller’s explicit confirmation before cancelling it.');
+    const found=locateReservation(store,args,callId,normalizeName,normalizePhone);
+    if(found.needsSelection) return {
+      found:true,needsSelection:true,status:'selection_required',
+      candidates:found.matches.sort((a,b)=>b.createdAt-a.createdAt).slice(0,10).map(r=>({reservationId:r.id,date:r.date,time:r.time,guests:r.guests,status:r.status})),
+      customerMessage:'I found more than one reservation under those details. Which date and time would you like to cancel?',
+      instruction:'Matching reservations WERE found. Ask the caller to identify one by date and time, then call cancel_reservation again with the SAME verified name and phone plus that reservationId and customerConfirmed true. Never guess.'
+    };
+    const r=found.reservation;
+    if(r.status==='cancelled') return {...reservationSummary(r),alreadyCancelled:true,customerMessage:'This reservation is already cancelled. Nothing else is needed.'};
+    if(!['pending','confirmed'].includes(r.status)) throw Error('This reservation can no longer be cancelled by phone. Please contact the restaurant directly.');
+    const reason=typeof args.reason==='string'&&args.reason.trim()?args.reason.trim().slice(0,300):'Cancelled by the customer by phone.';
+    const cancelled=store.update(r.id,{revision:r.revision,action:'cancel_reservation',reason});
+    publish();
+    const {dateText,timeText}=reservationWhen(cancelled);
+    return {...reservationSummary(cancelled),cancelled:true,customerMessage:'Your reservation for '+cancelled.guests+' guests on '+dateText+' at '+timeText+' Calgary time has been cancelled. No table is being held.'};
+  }
   if(name==='get_reservation_status') {
-    const supplied=v=>v!==undefined && v!==null && !(typeof v==='string'&&!v.trim());
-    let reservation;
-    if(supplied(args.name)||supplied(args.phone)||supplied(args.reservationId)) {
-      const customer=normalizeName(args.name),phone=normalizePhone(args.phone);
-      if(!customer||!phone) throw Error('Provide the reservation name and original callback phone number as strings.');
-      const records=store.list().filter(r=>r.type==='reservation'&&normalizePhone(r.phone)===phone);
-      let matches=records.filter(r=>normalizeName(r.name)===customer);
-      if(!matches.length&&!customer.includes(' ')) {
-        matches=records.filter(r=>normalizeName(r.name).split(' ')[0]===customer);
-        if(new Set(matches.map(r=>normalizeName(r.name))).size>1) throw Error('Please confirm the full name used for the reservation.');
-      }
-      if(supplied(args.reservationId)) {
-        if(typeof args.reservationId!=='string')throw Error('Invalid reservation selection.');
-        matches=matches.filter(r=>r.id===args.reservationId.trim().toUpperCase());
-      }
-      if(!matches.length)throw Error('No reservation matched those details. Check the name and phone or contact staff.');
-      if(matches.length>1) return {found:true,needsSelection:true,candidates:matches.sort((a,b)=>b.createdAt-a.createdAt).slice(0,10).map(r=>({reservationId:r.id,date:r.date,time:r.time,guests:r.guests})),customerMessage:'I found more than one reservation under those details. Which date and time are you checking?',instruction:'After the caller identifies a candidate, call again with the SAME verified name and phone plus its reservationId. Do not guess or treat this as no match.'};
-      reservation=matches[0];
-    } else reservation=store.list().find(r=>r.type==='reservation'&&r.vapiCallId===callId);
-    if(!reservation)throw Error('For a reservation from an earlier call, ask for the reservation name and callback number, then send both.');
-    return reservationSummary(reservation);
+    const found=locateReservation(store,args,callId,normalizeName,normalizePhone);
+    if(found.needsSelection) return {found:true,needsSelection:true,candidates:found.matches.sort((a,b)=>b.createdAt-a.createdAt).slice(0,10).map(r=>({reservationId:r.id,date:r.date,time:r.time,guests:r.guests})),customerMessage:'I found more than one reservation under those details. Which date and time are you checking?',instruction:'After the caller identifies a candidate, call again with the SAME verified name and phone plus its reservationId. Do not guess or treat this as no match.'};
+    return reservationSummary(found.reservation);
   }
   throw Error('Unsupported reservation tool.');
 }
-module.exports={handleReservationTool,reservationSummary};
+module.exports={handleReservationTool,reservationSummary,reservationWhen,locateReservation};

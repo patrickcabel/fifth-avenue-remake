@@ -45,11 +45,13 @@ reservation form and external ordering links are unchanged.
 ## Local server
 
 Vapi reservation tools are available for account-side setup:
-get_reservation_context, submit_reservation_request, get_reservation_status.
+get_reservation_context, submit_reservation_request, get_reservation_status,
+check_reservation_slot, cancel_reservation.
 Submission always starts pending, uses exact future Calgary dates/times, and
 deduplicates by call ID separately from pickup orders. Staff decisions appear in
 callback lookups by reservation name and phone. Multiple matches require selection.
-Table capacity and service hours are not automatically checked.
+Callers can cancel a pending or confirmed reservation after an explicit read-back.
+Table capacity and service hours are checked by check_reservation_slot.
 
 The dashboard arrival graph shows confirmed reservation guests by hour for a
 selected Calgary calendar date, with pending requests shown separately.

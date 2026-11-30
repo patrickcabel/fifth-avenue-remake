@@ -38,6 +38,20 @@ async function run() {
   assert.ok(invoke('get_current_order_status',{name:'Test Guest'},'new-callback-call').error);
   assert.ok(invoke('get_current_order_status',{phone:'555-0101'},'new-callback-call').error);
   assert.ok(invoke('get_current_order_status',{name:'Wrong Guest',phone:'555-0101'},'new-callback-call').error);
+  const cancelArgs={name:'Cancel Guest',phone:'555-0199',items:[{menuId:'appetizers-22',qty:1}],customerConfirmed:true};
+  const cancelTarget=JSON.parse(invoke('submit_pickup_order',cancelArgs,'cancel-call').result);
+  assert.equal(cancelTarget.status,'pending');
+  assert.ok(invoke('cancel_pickup_order',{name:'Cancel Guest',phone:'555-0199',customerConfirmed:false},'cancel-call').error);
+  assert.match(invoke('cancel_pickup_order',{name:'Cancel Guest',phone:'555-0000',customerConfirmed:true},'cancel-call').error,/Unable to verify/);
+  const cancelledOrder=JSON.parse(invoke('cancel_pickup_order',{name:'cancel guest',phone:'5550199',customerConfirmed:true,reason:'Changed plans'},'cancel-callback').result);
+  assert.equal(cancelledOrder.status,'cancelled');
+  assert.equal(cancelledOrder.cancelled,true);
+  assert.match(cancelledOrder.customerMessage,/has been cancelled/);
+  assert.equal(store.list().find(r=>r.id===cancelTarget.orderId).cancellationReason,'Changed plans');
+  assert.equal(JSON.parse(invoke('get_current_order_status',{name:'Cancel Guest',phone:'555-0199'},'cancel-status').result).status,'cancelled');
+  const cancelledAgain=JSON.parse(invoke('cancel_pickup_order',{name:'Cancel Guest',phone:'555-0199',customerConfirmed:true},'cancel-callback').result);
+  assert.equal(cancelledAgain.alreadyCancelled,true);
+  assert.match(cancelledAgain.customerMessage,/already cancelled/);
   const winterTime=Date.parse('2025-01-01T20:25:00Z');
   const winter=summarizeOrder({status:'accepted',readyAt:winterTime,minutes:25},winterTime-10*60000);
   assert.match(winter.pickupTimeLocal,/1:25/);
@@ -80,6 +94,7 @@ async function run() {
   assert.equal(JSON.parse(handleTools(restarted,callbackPayload).results[0].result).status,'completed');
   const originalInStore=store.list().find(r=>r.id===order.orderId);
   store.update(order.orderId,{revision:originalInStore.revision,action:'ready'});
+  assert.match(invoke('cancel_pickup_order',{name:'Test Guest',phone:'555-0101',orderId:order.orderId,customerConfirmed:true},'cancel-ready').error,/ready for pickup/);
   const second=store.create({...args,type:'order',mode:'Pickup',items:[{menuId:'sushi-rolls-1',qty:1}]});
   const ambiguous=JSON.parse(invoke('get_current_order_status',{name:'Test Guest',phone:'555-0101'},'multiple-orders').result);
   assert.equal(ambiguous.needsSelection,true);
@@ -127,7 +142,7 @@ async function run() {
     assert.equal((await fetch(base+'/vapi/tools',{method:'POST',headers:{Authorization:'Bearer '+'a'.repeat(64),'Content-Type':'application/json'},body:'invalid'})).status,400);
     const response=await fetch(base+'/vapi/tools',{method:'POST',headers:{Authorization:'Bearer '+'a'.repeat(64),'Content-Type':'application/json'},body:JSON.stringify(payload('get_pickup_status'))});
     assert.equal(response.status,200);assert.equal((await response.json()).results[0].toolCallId,'tool-1');
-    console.log('PASS: Vapi auth, isolated HTTP listener, result format, read-back guard, call isolation, deduplication/restart, menu availability, pickup pause, staff decisions');
+    console.log('PASS: Vapi auth, isolated HTTP listener, result format, read-back guard, call isolation, deduplication/restart, menu availability, pickup pause, staff decisions, caller order cancellation');
   } finally {await new Promise(resolve=>server.close(resolve));}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>fs.rmSync(dir,{recursive:true,force:true}));

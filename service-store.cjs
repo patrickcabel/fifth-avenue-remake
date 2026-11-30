@@ -295,6 +295,12 @@ class ServiceStore {
       r.status = 'ready'; r.markedReadyAt = at;
     } else if (input.action === 'complete' && r.type === 'order' && r.status === 'ready') {
       r.status = 'completed'; r.collectedAt = at;
+    } else if (input.action === 'cancel_order' && r.type === 'order' && ['pending','accepted'].includes(r.status)) {
+      if (input.reason !== undefined && (typeof input.reason !== 'string' || !input.reason.trim() || input.reason.length > 300)) throw Error('A cancellation reason must be 1–300 characters.');
+      r.status = 'cancelled';
+      r.cancellationReason = (input.reason || 'Cancelled by the customer by phone.').trim();
+      r.cancelledAt = at;
+      change = { reason: r.cancellationReason };
     } else if (input.action === 'decline' && r.status === 'pending') {
       if (typeof input.reason !== 'string' || !input.reason.trim() || input.reason.length > 300) throw new Error('A decline reason is required.');
       r.status = 'declined'; r.reason = input.reason.trim();
@@ -314,6 +320,7 @@ class ServiceStore {
     if (r.type === 'order') {
       if (action === 'accept') return 'order_accepted';
       if (action === 'ready') return 'order_ready';
+      if (action === 'cancel_order') return 'order_cancelled';
       return null;
     }
     return null;
@@ -324,6 +331,7 @@ class ServiceStore {
     if (kind === 'reservation_cancelled') return {kind, requestedDate: r.date, requestedTime: r.time, reason: r.cancellationReason, cancelledAt: r.cancelledAt};
     if (kind === 'order_accepted') return {kind, minutes: r.minutes, acceptedAt: r.acceptedAt, readyAt: r.readyAt || r.acceptedAt + r.minutes * 60000};
     if (kind === 'order_ready') return {kind, minutes: r.minutes, acceptedAt: r.acceptedAt, readyAt: r.readyAt || r.acceptedAt + r.minutes * 60000};
+    if (kind === 'order_cancelled') return {kind, cancelledAt: r.cancelledAt || at, reason: r.cancellationReason};
     return {kind};
   }
   enqueueCustomerNotifications(r, action, at = Date.now()) {

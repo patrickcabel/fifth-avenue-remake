@@ -68,9 +68,11 @@ using both the customer name and callback phone number. Update the
 get_current_order_status schema from tools.json and save the assistant prompt.
 No order reference is required from callers. Multiple matching orders require
 clarification by placement date/time before selecting a returned orderId.
-Only staff can accept/decline.
+Only staff can accept/decline. Callers can cancel a pending or accepted order
+with cancel_pickup_order after an explicit read-back confirmation.
 Reservation tools are get_reservation_context, submit_reservation_request,
-get_reservation_status, and check_reservation_slot. Add reservation-prompt.txt to the assistant prompt
+get_reservation_status, check_reservation_slot, and cancel_reservation. Add
+reservation-prompt.txt to the assistant prompt
 and remove older instructions saying reservations are unsupported.
 Reservation requests remain pending until staff confirms. Capacity and configured
 service hours are checked; each phone request provisionally uses one table until

@@ -8,6 +8,12 @@ const tools=[
   {name:'submit_reservation_request',description:'Submit one pending reservation request per call after customer read-back approval. Staff must confirm. Retry with identical details.',parameters:{type:'object',properties:{
     name:{type:'string'},phone:{type:'string'},date:{type:'string',description:'Exact future date YYYY-MM-DD in Calgary, confirmed with the caller.'},time:{type:'string',description:'24-hour Calgary time HH:mm.'},guests:{type:'integer',minimum:1,maximum:30},note:{type:'string'},customerConfirmed:{type:'boolean'}
   },required:['name','phone','date','time','guests','customerConfirmed'],additionalProperties:false}},
+  {name:'cancel_reservation',description:'Cancel a pending or confirmed reservation after the caller explicitly confirms. Look the reservation up first with get_reservation_status. Cannot cancel arrived, no-show or declined reservations.',parameters:{type:'object',properties:{
+    name:{type:'string',description:'Reservation name used when booking.'},phone:{type:'string',description:'Original callback phone number. Required with name.'},
+    reservationId:{type:'string',description:'Optional selection from returned candidates. Always include the verified name and phone with it.'},
+    reason:{type:'string',description:'Short reason the caller gave, if any.'},
+    customerConfirmed:{type:'boolean',description:'True only after the caller explicitly confirms they want to cancel.'}
+  },required:['name','phone','customerConfirmed'],additionalProperties:false}},
   {name:'get_reservation_status',description:'Check restaurant confirmation or decline of a reservation. For callbacks, send name and phone; if multiple matches, clarify date/time and resend both plus the selected reservationId. Omit all fields for a request submitted this call.',parameters:{type:'object',properties:{
     name:{type:'string'},phone:{type:'string'},reservationId:{type:'string',description:'Optional internal selection from returned candidates. Always include name and phone when using this.'}
   },additionalProperties:false}},
@@ -19,6 +25,12 @@ const tools=[
     note:{type:'string',description:'Order-level requests for staff review.'},
     items:{type:'array',minItems:1,maxItems:50,items:{type:'object',properties:{menuId:{type:'string'},qty:{type:'integer',minimum:1,maximum:99},note:{type:'string',description:'Required dish choices or special requests; staff must review.'}},required:['menuId','qty'],additionalProperties:false}}
   },required:['name','phone','customerConfirmed','items'],additionalProperties:false}},
+  {name:'cancel_pickup_order',description:'Cancel a pending or accepted pickup order after the caller explicitly confirms. Look the order up first with get_current_order_status. Ready, completed or declined orders cannot be cancelled by phone.',parameters:{type:'object',properties:{
+    name:{type:'string',description:'Customer name used when placing the order.'},phone:{type:'string',description:'Original callback phone number. Required with name.'},
+    orderId:{type:'string',description:'Optional selection from returned candidates. Always include the verified name and phone with it.'},
+    reason:{type:'string',description:'Short reason the caller gave, if any.'},
+    customerConfirmed:{type:'boolean',description:'True only after the caller explicitly confirms they want to cancel.'}
+  },required:['name','phone','customerConfirmed'],additionalProperties:false}},
   {name:'get_current_order_status',description:'Check pickup order status using customer name and original callback number on a later call. No reference is required. If multiple orders match, ask which placement date/time and select the returned orderId. Omit parameters for this call’s new order.',parameters:{type:'object',properties:{
     name:{type:'string',description:'Customer name used when placing the order. Required with phone for callbacks.'},
     phone:{type:'string',description:'Original callback phone number. Required with name for callbacks.'},
