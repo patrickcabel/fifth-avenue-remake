@@ -1,8 +1,40 @@
 const crypto=require('node:crypto'),fs=require('node:fs'),path=require('node:path');
 const LIFETIME=12*60*60*1000;
 const {StaffCodes}=require('./staff-codes.cjs');
+const {WriteQueue}=require('./write-queue.cjs');
 class StaffAuth {
-  constructor(file) {this.file=file;this.account=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null;this.codes=new StaffCodes(path.join(path.dirname(file),'staff-codes.json'));this.sessions=new Map();this.failures=new Map();}
+  constructor(file,options={}) {
+    this.file=file;
+    this.backend=options.backend||'json';
+    this.pool=this.backend==='postgres'?(options.pool||require('./database.cjs').createPool(process.env.DATABASE_URL)):null;
+    this.account=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null;
+    this.codes=new StaffCodes(path.join(path.dirname(file),'staff-codes.json'),{backend:this.backend,pool:this.pool});
+    this.writes=new WriteQueue('Staff login');
+    this.sessions=new Map();
+    this.failures=new Map();
+    this.readyPromise=null;
+  }
+  ready(){
+    if(this.backend!=='postgres')return Promise.resolve(this);
+    if(!this.readyPromise){
+      this.readyPromise=(async()=>{
+        try{
+          await this.codes.ready();
+          const {rows}=await this.pool.query('SELECT username, salt, hash FROM fifth_staff_account WHERE id = true');
+          if(rows.length)this.account={username:rows[0].username,salt:rows[0].salt,hash:rows[0].hash};
+          else if(this.account)await this.persistAccount(this.account);
+        }catch(error){console.error('Staff login load failed: '+error.message);this.readyPromise=null;}
+        return this;
+      })();
+    }
+    return this.readyPromise;
+  }
+  async persistAccount(account){
+    await this.pool.query('INSERT INTO fifth_staff_account (id, username, salt, hash) VALUES (true, $1, $2, $3) ON CONFLICT (id) DO UPDATE SET username=$1, salt=$2, hash=$3',[account.username,account.salt,account.hash]);
+  }
+  flush(){
+    return Promise.all([this.codes.flush(),this.backend==='postgres'?this.writes.flush():Promise.resolve()]);
+  }
   configured(){return !!this.account || this.codes.users.length>0;}
   setupCode(name,code,pin){
     if(this.configured()){const e=Error('A staff account already exists. Sign in to manage employee codes.');e.status=409;throw e;}
@@ -32,6 +64,7 @@ class StaffAuth {
     fs.mkdirSync(path.dirname(this.file),{recursive:true});
     fs.writeFileSync(this.file+'.tmp',JSON.stringify(account),{mode:0o600});fs.renameSync(this.file+'.tmp',this.file);
     this.account=account;
+    if(this.backend==='postgres')this.writes.push(()=>this.persistAccount(account));
   }
   login(username,password,key='local',now=Date.now()) {
     const failures=this.failures.get(key);

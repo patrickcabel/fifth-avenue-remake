@@ -8,6 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {ServiceStore} = require('../service-store.cjs');
 const {NotificationOutbox} = require('../notification-outbox.cjs');
+const {StaffAuth} = require('../staff-auth.cjs');
 const {SCHEMA, createPool, closeDatabase} = require('../database.cjs');
 
 const COLUMNS = 36;
@@ -24,12 +25,16 @@ class FakePool {
     if (/^INSERT INTO fifth_requests/i.test(flat)) { this.inserted.requests = { sql, params }; return { rows: [] }; }
     if (/^INSERT INTO fifth_request_events/i.test(flat)) { this.inserted.events = { sql, params }; return { rows: [] }; }
     if (/^INSERT INTO fifth_outbox/i.test(flat)) { this.inserted.outbox = { sql, params }; return { rows: [] }; }
+    if (/^INSERT INTO fifth_staff_users/i.test(flat)) { this.inserted.staff = { sql, params }; return { rows: [] }; }
+    if (/^INSERT INTO fifth_staff_account/i.test(flat)) { this.inserted.account = { sql, params }; return { rows: [] }; }
     if (/^INSERT INTO fifth_menu_items/i.test(flat)) { this.inserted.menu = { sql, params }; return { rows: [] }; }
     if (/^INSERT INTO fifth_pickup_settings/i.test(flat)) { this.inserted.pickup = { sql, params }; return { rows: [] }; }
     if (/^INSERT INTO fifth_reservation_rules/i.test(flat)) { this.inserted.rules = { sql, params }; return { rows: [] }; }
     if (/FROM fifth_requests/i.test(flat)) return { rows: this.data.requests };
     if (/FROM fifth_request_events/i.test(flat)) return { rows: this.data.events };
     if (/FROM fifth_outbox/i.test(flat)) return { rows: this.data.outbox };
+    if (/FROM fifth_staff_users/i.test(flat)) return { rows: this.data.staff || [] };
+    if (/FROM fifth_staff_account/i.test(flat)) return { rows: this.data.account || [] };
     if (/FROM fifth_menu_items/i.test(flat)) return { rows: this.data.menu };
     if (/FROM fifth_pickup_settings/i.test(flat)) return { rows: this.data.pickup };
     if (/FROM fifth_reservation_rules/i.test(flat)) return { rows: this.data.rules };
@@ -119,7 +124,26 @@ async function main() {
     assert.deepEqual(JSON.parse(fake3.inserted.outbox.params[4]), { name: 'Guest', phone: '5550101', email: '' });
     assert.deepEqual(JSON.parse(fake3.inserted.outbox.params[5]), { kind: 'order_accepted' });
 
-    // 6. A broken database degrades to memory and reports it.
+    // 6. Staff accounts must survive a restart too.
+    const fake4 = new FakePool();
+    const auth = new StaffAuth(path.join(dir, 'staff-account.json'), { backend: 'postgres', pool: fake4 });
+    await auth.ready();
+    assert.equal(auth.configured(), false);
+    auth.setupCode('Live Manager', '1234', '567');
+    await auth.flush();
+    assert.ok(fake4.inserted.staff, 'staff accounts must persist to Postgres');
+    assert.equal(fake4.inserted.staff.params[2], '1234');
+    assert.ok(auth.loginCode('1234', '567'), 'the created code must sign in');
+
+    const fake5 = new FakePool({
+      staff: [{ id: 'u-1', name: 'Stored Manager', code: '4321', role: 'manager', active: true, revision: 1, salt: 'salt', hash: 'hash', created_at: '1764000000000' }],
+    });
+    const reloadedAuth = new StaffAuth(path.join(dir, 'staff-account2.json'), { backend: 'postgres', pool: fake5 });
+    await reloadedAuth.ready();
+    assert.equal(reloadedAuth.configured(), true, 'stored staff codes must load after a restart');
+    assert.equal(reloadedAuth.codes.list()[0].code, '4321');
+
+    // 7. A broken database degrades to memory and reports it.
     const broken = new FakePool();
     broken.query = async () => { throw new Error('connection refused'); };
     const degraded = new ServiceStore(path.join(dir, 'requests3.json'), { backend: 'postgres', pool: broken });
@@ -130,7 +154,7 @@ async function main() {
     await assert.rejects(() => degraded.flush(), /connection refused/, 'flush must surface a failed write');
     assert.equal(degraded.list().length, 1, 'in-memory state must survive a failed write');
 
-    console.log('PASS: postgres pool, parameterised writes, in-memory consistency, reload, outbox payloads, degraded mode');
+    console.log('PASS: postgres pool, parameterised writes, in-memory consistency, reload, outbox payloads, staff persistence, degraded mode');
   } finally {
     console.error = quiet;
   }

@@ -8,7 +8,7 @@ Local Docker data and credentials are not uploaded.
 3. Fill the prompted environment values:
    - `VAPI_WEBHOOK_SECRET`: a random shared token of at least 32 characters. This is not your Vapi API key. Use the same token in Vapi's bearer authorization credential.
    - Manager credentials are supplied through the staff code/PIN environment values or created through staff account setup; there is no public password reset.
-4. Deploy. The service initializes the PostgreSQL schema (`fifth_*` tables) when `DATABASE_URL` is set. Requests, reservations, menu availability, pickup settings, reservation rules and the notification outbox are all stored there, so data survives restarts and redeploys.
+4. Deploy. The service initializes the PostgreSQL schema (`fifth_*` tables) when `DATABASE_URL` is set. Requests, reservations, menu availability, pickup settings, reservation rules, staff sign-in codes and the notification outbox are all stored there, so data survives restarts and redeploys.
 5. Open `https://YOUR-SERVICE.onrender.com/dashboard.html`, then sign in with the staff manager code and PIN before using the service desk.
 6. Change every connected Vapi tool's Server URL to `https://YOUR-SERVICE.onrender.com/vapi/tools`. Keep its function schema and attach the matching bearer credential. Publish the tools and assistant.
 7. Place a fictional pickup order and reservation through Vapi. Confirm that both appear, chime, and return staff decisions on a callback. Test decline reasons too.

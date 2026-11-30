@@ -101,6 +101,23 @@ CREATE TABLE IF NOT EXISTS fifth_reservation_rules (
   hours JSONB NOT NULL DEFAULT '[]',
   default_hours_applied BOOLEAN NOT NULL DEFAULT false
 );
+CREATE TABLE IF NOT EXISTS fifth_staff_users (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  code TEXT NOT NULL UNIQUE,
+  role TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT true,
+  revision INTEGER NOT NULL DEFAULT 1,
+  salt TEXT NOT NULL,
+  hash TEXT NOT NULL,
+  created_at BIGINT
+);
+CREATE TABLE IF NOT EXISTS fifth_staff_account (
+  id BOOLEAN PRIMARY KEY DEFAULT true,
+  username TEXT NOT NULL,
+  salt TEXT NOT NULL,
+  hash TEXT NOT NULL
+);
 `;
 
 let pool = null;

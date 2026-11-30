@@ -9,7 +9,7 @@ const {ServiceStore} = require('../service-store.cjs');
 const store = new ServiceStore(process.env.DATA_FILE || path.join(root, 'work', 'data', 'requests.json'), {backend: hosting.databaseUrl ? 'postgres' : 'json'});
 store.ready();
 const {StaffAuth}=require('../staff-auth.cjs');
-const auth=new StaffAuth(path.join(path.dirname(store.file),'staff-account.json'));
+const auth=new StaffAuth(path.join(path.dirname(store.file),'staff-account.json'),{backend:store.backend,pool:store.pool});
 auth.secureCookies=!!hosting.publicOrigin;
 if(demo && !auth.configured())auth.setupCode(process.env.DEMO_MANAGER_NAME || 'Demo Manager',process.env.DEMO_MANAGER_CODE,process.env.DEMO_MANAGER_PIN);
 const {BackupManager}=require('../backup-manager.cjs');
@@ -55,9 +55,11 @@ http.createServer(async (req, res) => {
   if (name.startsWith('/api/')) {
     const json = (status, body) => { res.writeHead(status, {'Content-Type':'application/json', 'Cache-Control':'no-store'}); res.end(JSON.stringify(body)); };
     const persist = async () => { try { await store.flush(); } catch (error) { console.error('Database save failed: ' + error.message); } };
+    const persistAuth = async () => { try { await auth.flush(); } catch (error) { console.error('Staff account save failed: ' + error.message); } };
     // Development API: same-origin writes only, bound to loopback below.
     if (!hosting.allowedHosts.has(req.headers.host)) return json(403,{error:'Local access only.'});
     if(req.method==='GET' && name==='/api/health') return json(200,{ok:true,database:store.health()});
+    await auth.ready();
     if(req.method==='GET' && name==='/api/auth/status') {
       const session=auth.session(req.headers.cookie);
       return json(200,{demoMode:hosting.demoMode,configured:auth.configured(),legacyLoginAvailable:!!auth.account,authenticated:!!session,...(session?{username:session.username,code:session.code || null,role:session.role}:{})});
@@ -75,7 +77,7 @@ http.createServer(async (req, res) => {
           for(const client of subscribers)if(client.staffToken===token){client.end();subscribers.delete(client);}
           res.setHeader('Set-Cookie',auth.clearCookie());return json(200,{ok:true});
         }
-        if(name==='/api/auth/setup'){if(input.code!==undefined)auth.setupCode(input.name,input.code,input.pin);else auth.setup(input.username,input.password);}
+        if(name==='/api/auth/setup'){if(input.code!==undefined)auth.setupCode(input.name,input.code,input.pin);else auth.setup(input.username,input.password);await persistAuth();}
         const token=input.code!==undefined?auth.loginCode(input.code,input.pin,req.socket.remoteAddress):auth.login(input.username,input.password,req.socket.remoteAddress);
         res.setHeader('Set-Cookie',auth.cookie(token));return json(200,{ok:true});
       }catch(e){return json(e.status || 400,{error:e.message});}
@@ -112,9 +114,9 @@ http.createServer(async (req, res) => {
       for await (const chunk of req) { body += chunk; if (Buffer.byteLength(body)>32768) { const e = new Error('Request too large.'); e.status=413; throw e; } }
       let input; try { input = JSON.parse(body); } catch { throw new Error('Invalid JSON.'); }
       if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid request.');
-      if(req.method==='POST' && name==='/api/staff/accounts')return json(201,auth.codes.create(input));
+      if(req.method==='POST' && name==='/api/staff/accounts'){const created=auth.codes.create(input);await persistAuth();return json(201,created);}
       const staffMatch=name.match(/^\/api\/staff\/accounts\/([a-f0-9-]+)$/);
-      if(req.method==='PATCH' && staffMatch)return json(200,auth.codes.update(staffMatch[1],input,staffSession));
+      if(req.method==='PATCH' && staffMatch){const updated=auth.codes.update(staffMatch[1],input,staffSession);await persistAuth();return json(200,updated);}
       if(req.method==='POST' && name==='/api/backups'){try{const copy=backups.create();return json(201,copy);}catch{backups.lastError='Backup failed. Check folder permissions and disk space.';return json(500,{error:backups.lastError});}}
       if(req.method==='PATCH' && name==='/api/reservation-rules'){const rules=store.reservationRules.update(input);await persist();publish();return json(200,rules);}
       if(req.method==='POST' && name==='/api/reservation-check')return json(200,store.reservationCheck(input));
