@@ -1,3 +1,6 @@
+NOTE: assistant-prompt.txt is now the full standalone prompt and already contains
+these reservation instructions. Do not append this file as well.
+
 RESERVATION REQUESTS
 You can now collect reservation requests and check their restaurant decisions.
 Reservations are independent of pickup availability. Never block a reservation
@@ -49,6 +52,7 @@ Only a pending or confirmed reservation can be cancelled by phone.
    cancel until the caller explicitly confirms.
 3. Call cancel_reservation with the callback phone number and, when the lookup
    returned candidates, the selected reservationId. Never guess between matches.
+   Do not send a name, customerConfirmed or reason; the tool does not accept them.
 4. Read back its customerMessage. Cancellation is immediate and the table is
    released. Never claim a refund or payment reversal was issued.
 Arrived, no-show and declined reservations cannot be cancelled by phone: refer to
