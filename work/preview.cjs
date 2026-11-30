@@ -7,8 +7,7 @@ const demo=hosting.publicOrigin&&hosting.demoMode?new DemoAccess(process.env.DEM
 const root = path.resolve(__dirname, '..');
 const {ServiceStore} = require('../service-store.cjs');
 const store = new ServiceStore(process.env.DATA_FILE || path.join(root, 'work', 'data', 'requests.json'), {backend: hosting.databaseUrl ? 'postgres' : 'json'});
-const {initDatabase}=require('../database.cjs');
-if(hosting.databaseUrl){initDatabase(hosting.databaseUrl).then(()=>console.log('Database schema ready.')).catch((error)=>console.error('Database startup failed. Continue with local records: '+error.message));}
+store.ready();
 const {StaffAuth}=require('../staff-auth.cjs');
 const auth=new StaffAuth(path.join(path.dirname(store.file),'staff-account.json'));
 auth.secureCookies=!!hosting.publicOrigin;
@@ -55,9 +54,10 @@ http.createServer(async (req, res) => {
   }
   if (name.startsWith('/api/')) {
     const json = (status, body) => { res.writeHead(status, {'Content-Type':'application/json', 'Cache-Control':'no-store'}); res.end(JSON.stringify(body)); };
+    const persist = async () => { try { await store.flush(); } catch (error) { console.error('Database save failed: ' + error.message); } };
     // Development API: same-origin writes only, bound to loopback below.
     if (!hosting.allowedHosts.has(req.headers.host)) return json(403,{error:'Local access only.'});
-    if(req.method==='GET' && name==='/api/health') return json(200,{ok:true});
+    if(req.method==='GET' && name==='/api/health') return json(200,{ok:true,database:store.health()});
     if(req.method==='GET' && name==='/api/auth/status') {
       const session=auth.session(req.headers.cookie);
       return json(200,{demoMode:hosting.demoMode,configured:auth.configured(),legacyLoginAvailable:!!auth.account,authenticated:!!session,...(session?{username:session.username,code:session.code || null,role:session.role}:{})});
@@ -80,6 +80,7 @@ http.createServer(async (req, res) => {
         res.setHeader('Set-Cookie',auth.cookie(token));return json(200,{ok:true});
       }catch(e){return json(e.status || 400,{error:e.message});}
     }
+    await store.ready();
     const staffSession=auth.session(req.headers.cookie);
     if(!staffSession)return json(401,{error:'Staff sign-in required.'});
     if(name.startsWith('/api/staff/accounts') && staffSession.role!=='manager')return json(403,{error:'Manager access required.'});
@@ -115,14 +116,14 @@ http.createServer(async (req, res) => {
       const staffMatch=name.match(/^\/api\/staff\/accounts\/([a-f0-9-]+)$/);
       if(req.method==='PATCH' && staffMatch)return json(200,auth.codes.update(staffMatch[1],input,staffSession));
       if(req.method==='POST' && name==='/api/backups'){try{const copy=backups.create();return json(201,copy);}catch{backups.lastError='Backup failed. Check folder permissions and disk space.';return json(500,{error:backups.lastError});}}
-      if(req.method==='PATCH' && name==='/api/reservation-rules'){const rules=store.reservationRules.update(input);publish();return json(200,rules);}
+      if(req.method==='PATCH' && name==='/api/reservation-rules'){const rules=store.reservationRules.update(input);await persist();publish();return json(200,rules);}
       if(req.method==='POST' && name==='/api/reservation-check')return json(200,store.reservationCheck(input));
-      if(req.method==='PATCH' && name==='/api/pickup-status') {const state=store.pickup.update(input);publish();return json(200,state);}
+      if(req.method==='PATCH' && name==='/api/pickup-status') {const state=store.pickup.update(input);await persist();publish();return json(200,state);}
       const menuMatch = name.match(/^\/api\/staff\/menu\/([a-z0-9-]+)$/);
-      if (req.method === 'PATCH' && menuMatch) { const item=store.menu.update(menuMatch[1],input); publish(); return json(200,item); }
-      if (req.method === 'POST' && name === '/api/requests') { const r=store.create(input,{actor:{employeeId:staffSession.employeeId || null,code:staffSession.code || null,name:staffSession.username}}); publish(); return json(201,r); }
+      if (req.method === 'PATCH' && menuMatch) { const item=store.menu.update(menuMatch[1],input); await persist(); publish(); return json(200,item); }
+      if (req.method === 'POST' && name === '/api/requests') { const r=store.create(input,{actor:{employeeId:staffSession.employeeId || null,code:staffSession.code || null,name:staffSession.username}}); await persist(); publish(); return json(201,r); }
       const match = name.match(/^\/api\/requests\/([A-Z0-9-]+)$/);
-      if (req.method === 'PATCH' && match) { const r=store.update(match[1],input,{actor:{employeeId:staffSession.employeeId || null,code:staffSession.code || null,name:staffSession.username}}); publish(); return json(200,r); }
+      if (req.method === 'PATCH' && match) { const r=store.update(match[1],input,{actor:{employeeId:staffSession.employeeId || null,code:staffSession.code || null,name:staffSession.username}}); await persist(); publish(); return json(200,r); }
       return json(404,{error:'Endpoint not found.'});
     } catch(e) { return json(e.status || 400,{error:e.message}); }
   }
@@ -143,5 +144,5 @@ http.createServer(async (req, res) => {
     res.setHeader('Content-Type', ({'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'})[path.extname(file)] || 'application/octet-stream');
     res.end(data);
   });
-}).listen(hosting.port, process.env.BIND_HOST || '127.0.0.1', () => console.log('Live preview: http://localhost:3000/dashboard.html'));
+}).listen(hosting.port, process.env.BIND_HOST || '127.0.0.1', () => console.log('Live preview: http://localhost:' + hosting.port + '/dashboard.html'));
 

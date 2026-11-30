@@ -3,7 +3,8 @@ const {ServiceStore}=require('../service-store.cjs');
 const {NotificationOutbox}=require('../notification-outbox.cjs');
 const {SCHEMA}=require('../database.cjs');
 assert.ok(!/\bto\s+TEXT\b/i.test(SCHEMA),'schema must not use the reserved keyword "to" as a column name');
-assert.ok(/recipient\s+TEXT/i.test(SCHEMA),'schema must define the outbox recipient column');
+assert.ok(/recipient\s+(TEXT|JSONB)/i.test(SCHEMA),'schema must define the outbox recipient column');
+assert.ok(/CREATE TABLE IF NOT EXISTS fifth_pickup_settings/i.test(SCHEMA),'schema must define the pickup settings table');
 const dir=fs.mkdtempSync(path.join(__dirname,'store-test-notifications-'));
 const futureDate=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
 async function main(){

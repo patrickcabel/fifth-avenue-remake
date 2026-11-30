@@ -6,17 +6,153 @@ const {PickupSettings} = require('./pickup-settings.cjs');
 const {NotificationOutbox} = require('./notification-outbox.cjs');
 const {validateEdit,localNow}=require('./reservation-validation.cjs');
 const {ReservationRules}=require('./reservation-rules.cjs');
+const {WriteQueue} = require('./write-queue.cjs');
+const database = require('./database.cjs');
+
+const COLUMNS = [
+  'id','type','name','phone','email','note','status','guests','date','time',
+  'table_count','duration_minutes','mode','minutes','address','vapi_call_id',
+  'request_key','fingerprint','confirmed_at','accepted_at','ready_at','arrived_at',
+  'no_show_at','cancelled_at','cancellation_reason','notified','source','timezone',
+  'reason','subtotal','items','marked_ready_at','collected_at','created_at','updated_at','revision'
+];
+
+const numeric = (value) => value === null || value === undefined ? null : Number(value);
+
+function requestRow(r) {
+  return [
+    r.id, r.type, r.name, r.phone, r.email ?? null, r.note ?? '', r.status,
+    numeric(r.guests), r.date ?? null, r.time ?? null,
+    numeric(r.tableCount), numeric(r.durationMinutes), r.mode ?? null, numeric(r.minutes), r.address ?? null, r.vapiCallId ?? null,
+    r.requestKey ?? null, r.fingerprint ?? null, numeric(r.confirmedAt), numeric(r.acceptedAt), numeric(r.readyAt), numeric(r.arrivedAt),
+    numeric(r.noShowAt), numeric(r.cancelledAt), r.cancellationReason ?? null, typeof r.notified === 'boolean' ? r.notified : null, r.source ?? null, r.timezone ?? null,
+    r.reason ?? null, numeric(r.subtotal), Array.isArray(r.items) ? JSON.stringify(r.items) : null, numeric(r.markedReadyAt), numeric(r.collectedAt),
+    numeric(r.createdAt), numeric(r.updatedAt ?? r.createdAt), r.revision
+  ];
+}
+
+function eventFromRow(row) {
+  const payload = row.payload && typeof row.payload === 'object' ? row.payload : {};
+  const event = { ...payload, action: row.action, at: Number(row.at) };
+  if (event.actor === undefined && row.actor) event.actor = row.actor;
+  if (event.actorCode === undefined && row.actor_code) event.actorCode = row.actor_code;
+  if (event.reason === undefined && row.reason !== null) event.reason = row.reason;
+  if (event.minutes === undefined && row.minutes !== null) event.minutes = row.minutes;
+  return event;
+}
+
+function recordFromRow(row, events) {
+  const r = {
+    id: row.id,
+    type: row.type,
+    name: row.name,
+    phone: row.phone,
+    note: row.note ?? '',
+    status: row.status,
+    createdAt: Number(row.created_at),
+    revision: row.revision,
+    events: events || [],
+  };
+  if (row.email !== null) r.email = row.email;
+  if (row.guests !== null) r.guests = Number(row.guests);
+  if (row.date !== null) r.date = row.date;
+  if (row.time !== null) r.time = row.time;
+  if (row.table_count !== null) r.tableCount = Number(row.table_count);
+  if (row.duration_minutes !== null) r.durationMinutes = Number(row.duration_minutes);
+  if (row.mode !== null) r.mode = row.mode;
+  if (row.minutes !== null) r.minutes = Number(row.minutes);
+  if (row.address !== null) r.address = row.address;
+  if (row.vapi_call_id !== null) r.vapiCallId = row.vapi_call_id;
+  if (row.request_key !== null) r.requestKey = row.request_key;
+  if (row.fingerprint !== null) r.fingerprint = row.fingerprint;
+  if (row.confirmed_at !== null) r.confirmedAt = Number(row.confirmed_at);
+  if (row.accepted_at !== null) r.acceptedAt = Number(row.accepted_at);
+  if (row.ready_at !== null) r.readyAt = Number(row.ready_at);
+  if (row.arrived_at !== null) r.arrivedAt = Number(row.arrived_at);
+  if (row.no_show_at !== null) r.noShowAt = Number(row.no_show_at);
+  if (row.cancelled_at !== null) r.cancelledAt = Number(row.cancelled_at);
+  if (row.cancellation_reason !== null) r.cancellationReason = row.cancellation_reason;
+  if (typeof row.notified === 'boolean') r.notified = row.notified;
+  if (row.source !== null) r.source = row.source;
+  if (row.timezone !== null) r.timezone = row.timezone;
+  if (row.reason !== null) r.reason = row.reason;
+  if (row.subtotal !== null) r.subtotal = Number(row.subtotal);
+  if (Array.isArray(row.items)) r.items = row.items;
+  if (row.marked_ready_at !== null) r.markedReadyAt = Number(row.marked_ready_at);
+  if (row.collected_at !== null) r.collectedAt = Number(row.collected_at);
+  if (row.updated_at !== null) r.updatedAt = Number(row.updated_at);
+  return r;
+}
+
 class ServiceStore {
   constructor(file, options = {}) {
     this.file = file;
     this.backend = options.backend || (process.env.DATABASE_URL ? 'postgres' : 'json');
-    this.reservationRules=new ReservationRules(path.join(path.dirname(file),'reservation-rules.json'),{backend:this.backend});
-    this.menu = new MenuStore(path.join(path.dirname(file),'menu-availability.json'),{backend:this.backend});
-    this.pickup = new PickupSettings(path.join(path.dirname(file),'pickup-settings.json'),{backend:this.backend});
-    this.outbox = new NotificationOutbox(path.join(path.dirname(file),'notifications.json'),{backend:this.backend});
+    this.pool = this.backend === 'postgres' ? (options.pool || database.createPool(process.env.DATABASE_URL)) : null;
+    const storeOptions = { backend: this.backend, pool: this.pool };
+    this.reservationRules=new ReservationRules(path.join(path.dirname(file),'reservation-rules.json'),storeOptions);
+    this.menu = new MenuStore(path.join(path.dirname(file),'menu-availability.json'),storeOptions);
+    this.pickup = new PickupSettings(path.join(path.dirname(file),'pickup-settings.json'),storeOptions);
+    this.outbox = new NotificationOutbox(path.join(path.dirname(file),'notifications.json'),storeOptions);
     this.records = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
-    this.pool = this.backend === 'postgres' ? require('./database.cjs').createPool(process.env.DATABASE_URL) : null;
+    this.writes = new WriteQueue('Service requests');
+    this.readyPromise = null;
+    this.schemaReady = false;
+    this.dbError = null;
+    this.nextRetryAt = 0;
   }
+
+  // Loads the schema and any stored state exactly once. Never throws: a broken
+  // database degrades to in-memory records instead of taking the service down,
+  // and a failed attempt is retried after a cooldown so a suspended database
+  // that wakes up reconnects without a restart.
+  ready() {
+    if (this.backend !== 'postgres') return Promise.resolve(this);
+    if (this.readyPromise && (!this.dbError || Date.now() < this.nextRetryAt)) return this.readyPromise;
+    this.nextRetryAt = Date.now() + 30000;
+    this.readyPromise = (async () => {
+      try {
+        if (!this.schemaReady) {
+          await this.pool.query(database.SCHEMA);
+          this.schemaReady = true;
+        }
+        const stored = await this.loadRequests();
+        if (stored.length) {
+          this.records = stored;
+        } else if (this.records.length) {
+          // First boot against a fresh database: seed it from local records.
+          await this.persist(this.records);
+        }
+        await Promise.all([this.menu.ready(), this.pickup.ready(), this.reservationRules.ready(), this.outbox.ready()]);
+        this.dbError = null;
+        console.log('Database schema ready. Loaded ' + this.records.length + ' requests.');
+      } catch (error) {
+        this.dbError = error && error.message ? error.message : 'Unknown database error.';
+        console.error('Database startup failed. Continue with local records: ' + this.dbError);
+        // Let the next attempt reload the dependent stores too.
+        this.menu.readyPromise = null;
+        this.pickup.readyPromise = null;
+        this.reservationRules.readyPromise = null;
+        this.outbox.readyPromise = null;
+      }
+      return this;
+    })();
+    return this.readyPromise;
+  }
+
+  async loadRequests() {
+    const [requestResult, eventResult] = await Promise.all([
+      this.pool.query('SELECT ' + COLUMNS.join(', ') + ' FROM fifth_requests ORDER BY created_at DESC'),
+      this.pool.query('SELECT request_id, action, at, actor, actor_code, reason, minutes, payload FROM fifth_request_events ORDER BY at ASC, id ASC'),
+    ]);
+    const events = new Map();
+    for (const row of eventResult.rows) {
+      if (!events.has(row.request_id)) events.set(row.request_id, []);
+      events.get(row.request_id).push(eventFromRow(row));
+    }
+    return requestResult.rows.map(row => recordFromRow(row, events.get(row.id)));
+  }
+
   list() { return structuredClone(this.records); }
   reservationCheck(candidate){return this.reservationRules.check(candidate,this.records);}
   autoCancelNoShows(now=Date.now()){
@@ -29,20 +165,44 @@ class ServiceStore {
     return changed;
   }
   commit(records) {
+    this.records = records;
     if (this.backend === 'postgres') {
-      const pool = this.pool;
-      const columns = 'id, type, name, phone, email, note, status, guests, date, time, table_count, duration_minutes, mode, minutes, address, vapi_call_id, request_key, fingerprint, confirmed_at, accepted_at, ready_at, arrived_at, no_show_at, cancelled_at, cancellation_reason, notified, source, timezone, created_at, updated_at, revision';
-      const rows = records.map(r => `('${r.id.replace(/'/g,"''")}','${r.type.replace(/'/g,"''")}','${r.name.replace(/'/g,"''")}','${r.phone.replace(/'/g,"''")}','${r.email || ''}','${String(r.note || '').replace(/'/g,"''")}','${r.status.replace(/'/g,"''")}','${r.guests ?? ''}','${r.date || ''}','${r.time || ''}','${r.tableCount ?? ''}','${r.durationMinutes ?? ''}','${r.mode || ''}','${r.minutes ?? ''}','${r.address || ''}','${r.vapiCallId || ''}','${r.requestKey || ''}','${r.fingerprint || ''}','${r.confirmedAt ?? ''}','${r.acceptedAt ?? ''}','${r.readyAt ?? ''}','${r.arrivedAt ?? ''}','${r.noShowAt ?? ''}','${r.cancelledAt ?? ''}','${r.cancellationReason || ''}','${r.notified ?? ''}','${r.source || ''}','${r.timezone || ''}','${r.createdAt}','${r.updatedAt ?? r.createdAt}',${r.revision})`);
-      pool.query('DELETE FROM fifth_requests');
-      if (rows.length) pool.query('INSERT INTO fifth_requests (' + columns + ') VALUES ' + rows.join(',') + ';');
-      for (const r of records) if (r.events && r.events.length) pool.query('INSERT INTO fifth_request_events (request_id, action, at, actor, actor_code, actor_id, reason, minutes, payload) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)', [r.id, r.events[0].action, r.events[0].at, r.events[0].actor || null, r.events[0].actorCode || r.events[0].actor_id || null, r.events[0].reason ?? null, r.events[0].minutes ?? null, JSON.stringify(r.events[0])]);
+      const snapshot = structuredClone(records);
+      this.writes.push(() => this.persist(snapshot));
       return;
     }
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const temporary = this.file + '.tmp';
     fs.writeFileSync(temporary, JSON.stringify(records, null, 2));
     fs.renameSync(temporary, this.file);
-    this.records = records;
+  }
+  async persist(records) {
+    await database.withTransaction(this.pool, async (client) => {
+      await client.query('DELETE FROM fifth_request_events');
+      await client.query('DELETE FROM fifth_requests');
+      if (records.length) {
+        const values = [];
+        const tuples = records.map(r => {
+          const row = requestRow(r);
+          const base = values.length;
+          values.push(...row);
+          return '(' + row.map((_, i) => '$' + (base + 1 + i)).join(', ') + ')';
+        });
+        await client.query('INSERT INTO fifth_requests (' + COLUMNS.join(', ') + ') VALUES ' + tuples.join(', '), values);
+        const eventValues = [];
+        const eventTuples = [];
+        for (const r of records) {
+          for (const e of (r.events || [])) {
+            const base = eventValues.length;
+            eventValues.push(r.id, e.action, e.at, e.actor || null, e.actorCode || e.actor_id || null, e.actorId || null, e.reason || null, e.minutes ?? null, JSON.stringify(e));
+            eventTuples.push('(' + Array.from({ length: 9 }, (_, i) => '$' + (base + 1 + i)).join(', ') + ')');
+          }
+        }
+        if (eventTuples.length) {
+          await client.query('INSERT INTO fifth_request_events (request_id, action, at, actor, actor_code, actor_id, reason, minutes, payload) VALUES ' + eventTuples.join(', '), eventValues);
+        }
+      }
+    });
   }
   create(input, context = {}) {
     if (!input || !['order','reservation'].includes(input.type)) throw new Error('Choose an order or reservation.');
@@ -177,5 +337,24 @@ class ServiceStore {
     return r;
   }
   async processNotifications(send) { const delivered = await this.outbox.run({ send }); for (const entry of delivered) this.markNotified(entry.requestId); return delivered.length; }
+  async flush() {
+    await Promise.all([
+      this.writes.flush(),
+      this.menu.flush(),
+      this.pickup.flush(),
+      this.reservationRules.flush(),
+      this.outbox.flush(),
+    ]);
+  }
+  health() {
+    const pendingWrites = this.writes.pending + this.menu.writes.pending + this.pickup.writes.pending + this.reservationRules.writes.pending + this.outbox.writes.pending;
+    const lastWriteError = this.writes.lastError || this.menu.writes.lastError || this.pickup.writes.lastError || this.reservationRules.writes.lastError || this.outbox.writes.lastError;
+    return {
+      backend: this.backend,
+      ready: this.backend === 'json' ? true : (this.schemaReady && !this.dbError),
+      pendingWrites,
+      degraded: Boolean(this.dbError || lastWriteError),
+    };
+  }
 }
 module.exports = {ServiceStore};

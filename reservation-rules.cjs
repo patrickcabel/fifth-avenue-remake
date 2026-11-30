@@ -1,4 +1,5 @@
 const fs=require('node:fs'),path=require('node:path');
+const {WriteQueue}=require('./write-queue.cjs');
 const {localNow}=require('./reservation-validation.cjs');
 const {reservationDefaultHours}=require('./reservation-default-hours.js');
 const defaults=()=>({revision:0,totalTables:40,walkInTables:10,durationMinutes:120,noShowMinutes:15,hours:reservationDefaultHours(),defaultHoursApplied:true});
@@ -11,13 +12,32 @@ class ReservationRules {
   constructor(file, options = {}) {
     this.file=file;
     this.backend=options.backend||'json';
+    this.pool=this.backend==='postgres'?(options.pool||require('./database.cjs').createPool(process.env.DATABASE_URL)):null;
     this.value=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):defaults();
+    this.writes=new WriteQueue('Reservation rules');
+    this.readyPromise=null;
     if(!this.value.defaultHoursApplied){
       const published=reservationDefaultHours();
       this.value.hours=this.value.hours.map((day,i)=>day===null?published[i]:day);
       this.value.defaultHoursApplied=true;this.value.revision++;
-      fs.writeFileSync(file+'.tmp',JSON.stringify(this.value,null,2));fs.renameSync(file+'.tmp',file);
+      if(this.backend!=='postgres'){fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file+'.tmp',JSON.stringify(this.value,null,2));fs.renameSync(file+'.tmp',file);}
     }
+  }
+  ready(){
+    if(this.backend!=='postgres')return Promise.resolve(this);
+    if(!this.readyPromise){
+      this.readyPromise=(async()=>{
+        try{
+          const {rows}=await this.pool.query('SELECT revision, total_tables, walk_in_tables, duration_minutes, no_show_minutes, hours, default_hours_applied FROM fifth_reservation_rules WHERE id = true');
+          if(rows.length){
+            const row=rows[0];
+            this.value={revision:row.revision,totalTables:row.total_tables,walkInTables:row.walk_in_tables,durationMinutes:row.duration_minutes,noShowMinutes:row.no_show_minutes,hours:Array.isArray(row.hours)?row.hours:defaults().hours,defaultHoursApplied:row.default_hours_applied};
+          }
+        }catch(error){console.error('Reservation rules load failed: '+error.message);}
+        return this;
+      })();
+    }
+    return this.readyPromise;
   }
   get(){return structuredClone(this.value);}
   update(input){
@@ -36,8 +56,16 @@ class ReservationRules {
       return {closed:false,open:day.open,close:day.close};
     });
     const value={revision:this.value.revision+1,totalTables,walkInTables,durationMinutes:120,noShowMinutes:15,hours,defaultHoursApplied:true};
-    if(this.backend==='postgres'){const pool=this.pool || require('./database.cjs').createPool(process.env.DATABASE_URL);return pool.query('INSERT INTO fifth_reservation_rules (id, revision, total_tables, walk_in_tables, duration_minutes, no_show_minutes, hours, default_hours_applied) VALUES (true, $1, $2, $3, $4, $5, $6::jsonb, $7) ON CONFLICT (id) DO UPDATE SET revision=$2,total_tables=$3,walk_in_tables=$4,duration_minutes=$5,no_show_minutes=$6,hours=$7,default_hours_applied=$7',(this.value.revision+1,totalTables,walkInTables,120,15,JSON.stringify(value.hours),true)).then(()=>this.value=value);return this.get();}
+    if(this.backend==='postgres'){
+      this.writes.push(()=>this.pool.query(
+        'INSERT INTO fifth_reservation_rules (id, revision, total_tables, walk_in_tables, duration_minutes, no_show_minutes, hours, default_hours_applied) VALUES (true, $1, $2, $3, $4, $5, $6, $7) ON CONFLICT (id) DO UPDATE SET revision=$1,total_tables=$2,walk_in_tables=$3,duration_minutes=$4,no_show_minutes=$5,hours=$6,default_hours_applied=$7',
+        [value.revision,totalTables,walkInTables,120,15,JSON.stringify(value.hours),true]));
+      this.value=value;return this.get();
+    }
     fs.mkdirSync(path.dirname(this.file),{recursive:true});fs.writeFileSync(this.file+'.tmp',JSON.stringify(value,null,2));fs.renameSync(this.file+'.tmp',this.file);this.value=value;return this.get();
+  }
+  flush(){
+    return this.backend==='postgres'?this.writes.flush():Promise.resolve();
   }
   check(candidate,records){
     const rules=this.value,start=stamp(candidate.date,candidate.time),duration=candidate.durationMinutes || rules.durationMinutes,tables=candidate.tableCount ?? 1;

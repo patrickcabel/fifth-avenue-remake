@@ -187,7 +187,22 @@ function createWebhookServer(store, publish, secret) {
       }
       let payload;
       try { payload=JSON.parse(body); } catch { return json(400,{error:'Invalid JSON.'}); }
-      return json(200,handleTools(store,payload,publish,entry=>console.log('[order-lookup]',JSON.stringify(entry))));
+      await store.ready();
+      const result=handleTools(store,payload,publish,entry=>console.log('[order-lookup]',JSON.stringify(entry)));
+      try {
+        await store.flush();
+      } catch (error) {
+        console.error('Vapi tool save failed: ' + error.message);
+        const names=new Map((payload?.message?.toolCallList || []).map(tool=>[tool.id,tool.function?.name]));
+        const mutating=new Set(['submit_reservation_request','submit_pickup_order']);
+        for (const item of result.results) {
+          if (!item.error && mutating.has(names.get(item.toolCallId))) {
+            delete item.result;
+            item.error='Unable to save the request right now. Ask the caller to contact the restaurant directly.';
+          }
+        }
+      }
+      return json(200,result);
     } catch { return json(400,{error:'Invalid tool message.'}); }
   });
 }
