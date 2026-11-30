@@ -98,6 +98,9 @@ async function run() {
   const originalInStore=store.list().find(r=>r.id===order.orderId);
   store.update(order.orderId,{revision:originalInStore.revision,action:'ready'});
   assert.match(invoke('cancel_pickup_order',{phone:'555-0101',orderId:order.orderId},'cancel-ready').error,/ready for pickup/);
+  const prepTarget=store.create({...args,type:'order',mode:'Pickup',name:'Preparing Guest',phone:'555-0177',items:[{menuId:'sushi-rolls-1',qty:1}]});
+  assert.equal(store.update(prepTarget.id,{revision:1,action:'accept'}).status,'accepted');
+  assert.match(invoke('cancel_pickup_order',{phone:'555-0177',orderId:prepTarget.id},'cancel-preparing').error,/started preparing/);
   const second=store.create({...args,type:'order',mode:'Pickup',items:[{menuId:'sushi-rolls-1',qty:1}]});
   const ambiguous=JSON.parse(invoke('get_current_order_status',{name:'Test Guest',phone:'555-0101'},'multiple-orders').result);
   assert.equal(ambiguous.needsSelection,true);

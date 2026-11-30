@@ -108,7 +108,7 @@
     "async": false,
     "function": {
       "name": "cancel_reservation",
-      "description": "Cancel a pending or confirmed reservation. Identify it first with get_reservation_status. Cannot cancel arrived, no-show or declined reservations.",
+      "description": "Cancel a pending or confirmed reservation before its booked time. Identify it first with get_reservation_status. Cannot cancel arrived, no-show or declined reservations, or one whose booked time has arrived.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -269,7 +269,7 @@
     "async": false,
     "function": {
       "name": "cancel_pickup_order",
-      "description": "Cancel a pending or accepted pickup order. Identify it first with get_current_order_status. Ready, completed or declined orders cannot be cancelled by phone.",
+      "description": "Cancel a pending pickup order before the kitchen starts preparing it. Identify it first with get_current_order_status. Accepted, ready, completed or declined orders cannot be cancelled by phone.",
       "parameters": {
         "type": "object",
         "properties": {

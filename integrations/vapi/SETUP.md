@@ -68,11 +68,12 @@ using both the customer name and callback phone number. Update the
 get_current_order_status schema from tools.json and save the assistant prompt.
 No order reference is required from callers. Multiple matching orders require
 clarification by placement date/time before selecting a returned orderId.
-Only staff can accept/decline. Callers can cancel a pending or accepted order
-with cancel_pickup_order after an explicit read-back confirmation; the tool
+Only staff can accept/decline. Callers can cancel a pending order with
+cancel_pickup_order before the kitchen accepts it and starts preparing; the tool
 takes only the callback phone and an optional orderId.
 Reservation tools are get_reservation_context, submit_reservation_request,
 get_reservation_status, check_reservation_slot, and cancel_reservation.
+cancel_reservation works only before the booked Calgary date and time.
 assistant-prompt.txt now holds the full standalone prompt, including the
 reservation and cancellation sections, so do not append reservation-prompt.txt
 as well. Remove older instructions saying reservations or cancellations are

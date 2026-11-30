@@ -8,7 +8,7 @@ const tools=[
   {name:'submit_reservation_request',description:'Submit one pending reservation request per call after customer read-back approval. Staff must confirm. Retry with identical details.',parameters:{type:'object',properties:{
     name:{type:'string'},phone:{type:'string'},date:{type:'string',description:'Exact future date YYYY-MM-DD in Calgary, confirmed with the caller.'},time:{type:'string',description:'24-hour Calgary time HH:mm.'},guests:{type:'integer',minimum:1,maximum:30},note:{type:'string'},customerConfirmed:{type:'boolean'}
   },required:['name','phone','date','time','guests','customerConfirmed'],additionalProperties:false}},
-  {name:'cancel_reservation',description:'Cancel a pending or confirmed reservation. Identify it first with get_reservation_status. Cannot cancel arrived, no-show or declined reservations.',parameters:{type:'object',properties:{
+  {name:'cancel_reservation',description:'Cancel a pending or confirmed reservation before its booked time. Identify it first with get_reservation_status. Cannot cancel arrived, no-show or declined reservations, or one whose booked time has arrived.',parameters:{type:'object',properties:{
     phone:{type:'string',description:'Callback phone number used when booking.'},
     reservationId:{type:'string',description:'Reservation reference from the original request.'}
   },required:[],additionalProperties:false}},
@@ -23,7 +23,7 @@ const tools=[
     note:{type:'string',description:'Order-level requests for staff review.'},
     items:{type:'array',minItems:1,maxItems:50,items:{type:'object',properties:{menuId:{type:'string'},qty:{type:'integer',minimum:1,maximum:99},note:{type:'string',description:'Required dish choices or special requests; staff must review.'}},required:['menuId','qty'],additionalProperties:false}}
   },required:['name','phone','customerConfirmed','items'],additionalProperties:false}},
-  {name:'cancel_pickup_order',description:'Cancel a pending or accepted pickup order. Identify it first with get_current_order_status. Ready, completed or declined orders cannot be cancelled by phone.',parameters:{type:'object',properties:{
+  {name:'cancel_pickup_order',description:'Cancel a pending pickup order before the kitchen starts preparing it. Identify it first with get_current_order_status. Accepted, ready, completed or declined orders cannot be cancelled by phone.',parameters:{type:'object',properties:{
     phone:{type:'string',description:'Callback phone number used when placing the order.'},
     orderId:{type:'string',description:'Order reference from the original order.'}
   },required:[],additionalProperties:false}},

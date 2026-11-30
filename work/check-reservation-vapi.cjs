@@ -37,6 +37,11 @@ try {
   const cancelledAgain=JSON.parse(call('cancel_reservation',{phone:'403-555-0199'},'cancel-callback').result);
   assert.equal(cancelledAgain.alreadyCancelled,true);
   assert.match(cancelledAgain.customerMessage,/already cancelled/);
+  const lateTarget=JSON.parse(call('submit_reservation_request',{...args,time:'13:00',name:'Late Guest',phone:'403-555-0188'},'late-booking').result);
+  const lateRecords=store.list();
+  lateRecords.find(r=>r.id===lateTarget.reservationId).date='2020-01-01';
+  store.commit(lateRecords);
+  assert.match(call('cancel_reservation',{phone:'403-555-0188'},'late-cancel').error,/booking time/);
   const second=JSON.parse(call('submit_reservation_request',{...args,time:'18:00'},'another-booking-call').result);
   const multiple=JSON.parse(call('get_reservation_status',lookup,'callback').result);
   assert.equal(multiple.found,true);assert.equal(multiple.needsSelection,true);assert.equal(multiple.candidates.length,2);

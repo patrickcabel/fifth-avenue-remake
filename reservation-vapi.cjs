@@ -1,5 +1,5 @@
 const crypto=require('node:crypto');
-const {validateEdit}=require('./reservation-validation.cjs');
+const {validateEdit,localNow}=require('./reservation-validation.cjs');
 function reservationWhen(r) {
   const date=new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',weekday:'long',year:'numeric',month:'long',day:'numeric'}).format(new Date(r.date+'T12:00:00Z'));
   const [hour,minute]=r.time.split(':').map(Number);
@@ -81,6 +81,8 @@ function handleReservationTool(store,name,args,callId,publish,normalizeName,norm
     const r=found.reservation;
     if(r.status==='cancelled') return {...reservationSummary(r),alreadyCancelled:true,customerMessage:'This reservation is already cancelled. Nothing else is needed.'};
     if(!['pending','confirmed'].includes(r.status)) throw Error('This reservation can no longer be cancelled by phone. Please contact the restaurant directly.');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(r.date)||!/^\d{2}:\d{2}$/.test(r.time)) throw Error('This reservation cannot be cancelled by phone. Please contact the restaurant directly.');
+    if(r.date+'T'+r.time<=localNow()) throw Error('This reservation can no longer be cancelled because its booking time has arrived. Please contact the restaurant directly.');
     const reason=typeof args.reason==='string'&&args.reason.trim()?args.reason.trim().slice(0,300):'Cancelled by the customer by phone.';
     const cancelled=store.update(r.id,{revision:r.revision,action:'cancel_reservation',reason});
     publish();

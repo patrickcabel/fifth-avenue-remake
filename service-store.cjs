@@ -273,6 +273,8 @@ class ServiceStore {
       change={before,after:values};
       r.updatedAt=at;
     } else if(input.action==='cancel_reservation' && r.type==='reservation' && ['pending','confirmed'].includes(r.status)) {
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(r.date)||!/^\d{2}:\d{2}$/.test(r.time))throw Error('Correct this reservation date and time before cancelling.');
+      if(r.date+'T'+r.time<=localNow(at))throw Error('This reservation can no longer be cancelled because its booking time has arrived.');
       if(typeof input.reason!=='string'||!input.reason.trim()||input.reason.length>300)throw Error('A cancellation reason is required.');
       r.status='cancelled';r.cancellationReason=input.reason.trim();r.cancelledAt=at;
       change={reason:r.cancellationReason};
@@ -295,7 +297,7 @@ class ServiceStore {
       r.status = 'ready'; r.markedReadyAt = at;
     } else if (input.action === 'complete' && r.type === 'order' && r.status === 'ready') {
       r.status = 'completed'; r.collectedAt = at;
-    } else if (input.action === 'cancel_order' && r.type === 'order' && ['pending','accepted'].includes(r.status)) {
+    } else if (input.action === 'cancel_order' && r.type === 'order' && r.status === 'pending') {
       if (input.reason !== undefined && (typeof input.reason !== 'string' || !input.reason.trim() || input.reason.length > 300)) throw Error('A cancellation reason must be 1–300 characters.');
       r.status = 'cancelled';
       r.cancellationReason = (input.reason || 'Cancelled by the customer by phone.').trim();

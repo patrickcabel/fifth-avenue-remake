@@ -176,10 +176,12 @@ function handleTools(store, payload, publish = () => {}, audit = () => {}) {
             result = {...summarizeOrder(order), alreadyCancelled:true, customerMessage:'This order is already cancelled. Nothing else is needed.'};
             break;
           }
-          if (!['pending','accepted'].includes(order.status)) {
-            throw Error(order.status === 'ready'
-              ? 'This order is already ready for pickup, so it cannot be cancelled by phone. Ask the caller to contact the restaurant directly.'
-              : 'This order can no longer be cancelled by phone. Ask the caller to contact the restaurant directly.');
+          if (order.status !== 'pending') {
+            throw Error(order.status === 'accepted'
+              ? 'The kitchen has already started preparing this order, so it is too late to cancel. Ask the caller to contact the restaurant directly.'
+              : order.status === 'ready'
+                ? 'This order is already ready for pickup, so it cannot be cancelled by phone. Ask the caller to contact the restaurant directly.'
+                : 'This order can no longer be cancelled by phone. Ask the caller to contact the restaurant directly.');
           }
           const reason = typeof args.reason === 'string' && args.reason.trim() ? args.reason.trim().slice(0,300) : 'Cancelled by the customer by phone.';
           const cancelled = store.update(order.id, {revision:order.revision, action:'cancel_order', reason});

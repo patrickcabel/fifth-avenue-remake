@@ -50,8 +50,9 @@ check_reservation_slot, cancel_reservation.
 Submission always starts pending, uses exact future Calgary dates/times, and
 deduplicates by call ID separately from pickup orders. Staff decisions appear in
 callback lookups by reservation name and phone. Multiple matches require selection.
-Callers can cancel a pending or confirmed reservation after an explicit read-back.
-Table capacity and service hours are checked by check_reservation_slot.
+Callers can cancel a pending or confirmed reservation before its booked Calgary
+time, after an explicit read-back. Table capacity and service hours are checked
+by check_reservation_slot.
 
 The dashboard arrival graph shows confirmed reservation guests by hour for a
 selected Calgary calendar date, with pending requests shown separately.
@@ -166,14 +167,14 @@ This workspace was populated through the GitHub connector; it is not a Git check
 
 ## Staff reservation management
 
-Pending and confirmed reservations can be edited or cancelled from their cards.
-Confirmed bookings can be marked arrived or no-show; no-show is blocked before
-the scheduled Calgary time. Cancellation requires a reason. Edits retain the
-existing confirmation state and record before/after details with revision checks.
-Arrived, cancelled, and no-show bookings move to History. Arrived guests remain
-in the arrival graph; cancelled and no-show bookings are excluded. Phone status
-lookups report these outcomes, but the agent still cannot change a booking.
-No customer messages are sent automatically.
+Pending and confirmed reservations can be edited, or cancelled before the booked
+Calgary time, from their cards. Confirmed bookings can be marked arrived or
+no-show; no-show is blocked before the scheduled time. Cancellation requires a
+reason. Edits retain the existing confirmation state and record before/after
+details with revision checks. Arrived, cancelled, and no-show bookings move to
+History. Arrived guests remain in the arrival graph; cancelled and no-show
+bookings are excluded. Phone status lookups report these outcomes, and callers
+can cancel before the booked time. No customer messages are sent automatically.
 
 ## Staff sign-in
 

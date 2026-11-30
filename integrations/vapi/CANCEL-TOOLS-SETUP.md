@@ -4,8 +4,8 @@ Two new tools let a caller cancel a pickup order or a reservation by phone:
 
 | Tool | Cancels | Refuses |
 |---|---|---|
-| `cancel_pickup_order` | orders with status `pending` or `accepted` | `ready`, `completed`, `declined` |
-| `cancel_reservation` | reservations with status `pending` or `confirmed` | `arrived`, `no_show`, `declined` |
+| `cancel_pickup_order` | orders still `pending` | `accepted` (kitchen preparing), `ready`, `completed`, `declined` |
+| `cancel_reservation` | `pending` or `confirmed` reservations before their booked time | `arrived`, `no_show`, `declined`, or once the booked time has arrived |
 
 Both take only the original callback number and, optionally, the request reference.
 Neither field is required: with no arguments the tool acts on the request placed on
@@ -16,6 +16,14 @@ someone else's request by guessing an ID.
 The assistant must still read the request back and get an explicit yes before
 calling either tool. That confirmation step now lives in the prompt, not in the
 tool schema.
+
+Timing rules enforced by the server:
+
+- An order can be cancelled only while it is `pending`. Once staff accept it, the
+  kitchen has started preparing the food and cancellation is refused.
+- A reservation can be cancelled only before its booked Calgary date and time.
+  Once that minute arrives, cancellation is refused even if it is still `pending`
+  or `confirmed`.
 
 Cancellations appear immediately on the staff dashboard: the request moves to
 **History** with status `cancelled` and the reason, and a cancellation notice is
@@ -71,7 +79,7 @@ two tools.
   "async": false,
   "function": {
     "name": "cancel_reservation",
-    "description": "Cancel a pending or confirmed reservation. Identify it first with get_reservation_status. Cannot cancel arrived, no-show or declined reservations.",
+    "description": "Cancel a pending or confirmed reservation before its booked time. Identify it first with get_reservation_status. Cannot cancel arrived, no-show or declined reservations, or one whose booked time has arrived.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -95,7 +103,7 @@ two tools.
   "async": false,
   "function": {
     "name": "cancel_pickup_order",
-    "description": "Cancel a pending or accepted pickup order. Identify it first with get_current_order_status. Ready, completed or declined orders cannot be cancelled by phone.",
+    "description": "Cancel a pending pickup order before the kitchen starts preparing it. Identify it first with get_current_order_status. Accepted, ready, completed or declined orders cannot be cancelled by phone.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -151,7 +159,8 @@ cancellations are unsupported.
 
 ```
 CANCELLING AN ORDER
-Only a pending or accepted pickup order can be cancelled by phone.
+Only a pending pickup order can be cancelled by phone.
+Once the kitchen accepts the order and starts preparing it, it is too late.
 1. Identify the order first: call get_current_order_status with the customer name
    and callback phone, or with no parameters for an order placed on this call.
    Never cancel from memory.
@@ -160,14 +169,17 @@ Only a pending or accepted pickup order can be cancelled by phone.
 3. Call cancel_pickup_order with the callback phone number and, when the lookup
    returned candidates, the selected orderId. Never guess between matches.
 4. Read back its customerMessage. Cancellation is immediate.
-If the order is ready, completed or declined, the tool refuses: apologise and ask
-the caller to contact restaurant staff. If it is already cancelled, say so and do
-not cancel twice. Never claim a refund, credit or payment reversal was issued.
+If the order is accepted, explain that the kitchen has started preparing it and
+it is too late to cancel. If it is ready, completed or declined, the tool also
+refuses: apologise and ask the caller to contact restaurant staff. If it is
+already cancelled, say so and do not cancel twice. Never claim a refund, credit
+or payment reversal was issued.
 ```
 
 ```
 CANCELLING A RESERVATION
-Only a pending or confirmed reservation can be cancelled by phone.
+Only a pending or confirmed reservation can be cancelled, and only before its
+booked time. Once the booked time arrives, it is too late to cancel by phone.
 1. Identify it first with get_reservation_status using the customer name and
    callback phone, or with no parameters for a reservation submitted on this call.
 2. Read back the date, time and party size and ask a clear yes/no question. Do not
@@ -177,13 +189,15 @@ Only a pending or confirmed reservation can be cancelled by phone.
 4. Read back its customerMessage. Cancellation is immediate and the table is
    released. Never claim a refund or payment reversal was issued.
 Arrived, no-show and declined reservations cannot be cancelled by phone: refer to
-staff. If it is already cancelled, say so and do not cancel twice.
+staff. If the booked time has arrived or passed, explain that it is too late to
+cancel. If it is already cancelled, say so and do not cancel twice.
 ```
 
 Also update the scope line so the assistant knows cancellation is in scope:
 
 ```
-You can cancel a pickup order while it is still pending or accepted.
+You can cancel a pickup order while it is still pending, before the kitchen
+starts preparing it, and a reservation before its booked time.
 ```
 
 Then **Publish** the assistant.
@@ -208,16 +222,18 @@ reason shown under the card.
 
 ### Cancel a reservation
 
-Same flow with `get_reservation_status` → `cancel_reservation`. The table is
-released immediately, so `check_reservation_slot` for that time will allow a new
-booking.
+Same flow with `get_reservation_status` → `cancel_reservation`, before the booked
+time. The table is released immediately, so `check_reservation_slot` for that time
+will allow a new booking.
 
 ### Refusals that must work
 
 | Situation | Expected answer |
 |---|---|
+| Order already `accepted` (kitchen preparing) | "The kitchen has already started preparing this order, so it is too late to cancel" |
 | Order already `ready` | "It's already ready for pickup, please contact the restaurant" |
 | Reservation already `arrived` | "This reservation can no longer be cancelled by phone" |
+| Reservation booked time has arrived | "It is too late to cancel" |
 | Caller says "cancel" but never confirms | Tool is not called at all |
 | Wrong phone number | "Unable to verify an order with that phone number" |
 | Two orders with the same phone number | Assistant asks which one, then calls again with `orderId` |
