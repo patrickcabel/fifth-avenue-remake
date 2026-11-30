@@ -6,7 +6,7 @@ if(hosting.publicOrigin && !hosting.demoMode)throw Error('Public hosting require
 const demo=hosting.publicOrigin?new DemoAccess(process.env.DEMO_PASSWORD):null;
 const root = path.resolve(__dirname, '..');
 const {ServiceStore} = require('../service-store.cjs');
-const store = new ServiceStore(process.env.DATA_FILE || path.join(root, 'work', 'data', 'requests.json'));
+const store = new ServiceStore(process.env.DATA_FILE || path.join(root, 'work', 'data', 'requests.json'), {backend: hosting.databaseUrl ? 'postgres' : 'json'});
 const {initDatabase}=require('../database.cjs');
 if(hosting.databaseUrl){initDatabase(hosting.databaseUrl).then(()=>console.log('Database schema ready.')).catch((error)=>console.error('Database startup failed. Continue with local records: '+error.message));}
 const {StaffAuth}=require('../staff-auth.cjs');
@@ -144,3 +144,4 @@ http.createServer(async (req, res) => {
     res.end(data);
   });
 }).listen(hosting.port, process.env.BIND_HOST || '127.0.0.1', () => console.log('Live preview: http://localhost:3000/dashboard.html'));
+

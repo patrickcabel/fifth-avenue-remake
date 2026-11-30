@@ -124,10 +124,11 @@ disk persistence, event history, and reservation confirmation.
 
 ## Production database
 
-Set `DATABASE_URL` to initialize the PostgreSQL schema (`fifth_*` tables) for the
-service desk backend. The local JSON store under `work/data/` remains the active
-record source until the persistence layer is swapped, so local development keeps
-working unchanged.
+Set `DATABASE_URL` to run the service desk against PostgreSQL. When set, the
+backend selects the `postgres` store (requests, outbox, reservation rules, menu
+availability, pickup settings) and initializes the `fifth_*` schema on startup.
+Local development without `DATABASE_URL` keeps using the JSON store under
+`work/data/`, so local behaviour is unchanged.
 
 ## Next implementation milestone
 

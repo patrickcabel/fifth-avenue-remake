@@ -8,8 +8,9 @@ function stamp(date,time) {
   return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===date?d.getTime():null;
 }
 class ReservationRules {
-  constructor(file){
+  constructor(file, options = {}) {
     this.file=file;
+    this.backend=options.backend||'json';
     this.value=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):defaults();
     if(!this.value.defaultHoursApplied){
       const published=reservationDefaultHours();
@@ -35,6 +36,7 @@ class ReservationRules {
       return {closed:false,open:day.open,close:day.close};
     });
     const value={revision:this.value.revision+1,totalTables,walkInTables,durationMinutes:120,noShowMinutes:15,hours,defaultHoursApplied:true};
+    if(this.backend==='postgres'){const pool=this.pool || require('./database.cjs').createPool(process.env.DATABASE_URL);return pool.query('INSERT INTO fifth_reservation_rules (id, revision, total_tables, walk_in_tables, duration_minutes, no_show_minutes, hours, default_hours_applied) VALUES (true, $1, $2, $3, $4, $5, $6::jsonb, $7) ON CONFLICT (id) DO UPDATE SET revision=$2,total_tables=$3,walk_in_tables=$4,duration_minutes=$5,no_show_minutes=$6,hours=$7,default_hours_applied=$7',(this.value.revision+1,totalTables,walkInTables,120,15,JSON.stringify(value.hours),true)).then(()=>this.value=value);return this.get();}
     fs.mkdirSync(path.dirname(this.file),{recursive:true});fs.writeFileSync(this.file+'.tmp',JSON.stringify(value,null,2));fs.renameSync(this.file+'.tmp',this.file);this.value=value;return this.get();
   }
   check(candidate,records){

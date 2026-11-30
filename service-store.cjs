@@ -7,13 +7,15 @@ const {NotificationOutbox} = require('./notification-outbox.cjs');
 const {validateEdit,localNow}=require('./reservation-validation.cjs');
 const {ReservationRules}=require('./reservation-rules.cjs');
 class ServiceStore {
-  constructor(file) {
+  constructor(file, options = {}) {
     this.file = file;
-    this.reservationRules=new ReservationRules(path.join(path.dirname(file),'reservation-rules.json'));
-    this.menu = new MenuStore(path.join(path.dirname(file),'menu-availability.json'));
-    this.pickup = new PickupSettings(path.join(path.dirname(file),'pickup-settings.json'));
-    this.outbox = new NotificationOutbox(path.join(path.dirname(file),'notifications.json'));
+    this.backend = options.backend || (process.env.DATABASE_URL ? 'postgres' : 'json');
+    this.reservationRules=new ReservationRules(path.join(path.dirname(file),'reservation-rules.json'),{backend:this.backend});
+    this.menu = new MenuStore(path.join(path.dirname(file),'menu-availability.json'),{backend:this.backend});
+    this.pickup = new PickupSettings(path.join(path.dirname(file),'pickup-settings.json'),{backend:this.backend});
+    this.outbox = new NotificationOutbox(path.join(path.dirname(file),'notifications.json'),{backend:this.backend});
     this.records = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
+    this.pool = this.backend === 'postgres' ? require('./database.cjs').createPool(process.env.DATABASE_URL) : null;
   }
   list() { return structuredClone(this.records); }
   reservationCheck(candidate){return this.reservationRules.check(candidate,this.records);}
@@ -27,7 +29,16 @@ class ServiceStore {
     return changed;
   }
   commit(records) {
-    fs.mkdirSync(path.dirname(this.file), {recursive:true});
+    if (this.backend === 'postgres') {
+      const pool = this.pool;
+      const columns = 'id, type, name, phone, email, note, status, guests, date, time, table_count, duration_minutes, mode, minutes, address, vapi_call_id, request_key, fingerprint, confirmed_at, accepted_at, ready_at, arrived_at, no_show_at, cancelled_at, cancellation_reason, notified, source, timezone, created_at, updated_at, revision';
+      const rows = records.map(r => `('${r.id.replace(/'/g,"''")}','${r.type.replace(/'/g,"''")}','${r.name.replace(/'/g,"''")}','${r.phone.replace(/'/g,"''")}','${r.email || ''}','${String(r.note || '').replace(/'/g,"''")}','${r.status.replace(/'/g,"''")}','${r.guests ?? ''}','${r.date || ''}','${r.time || ''}','${r.tableCount ?? ''}','${r.durationMinutes ?? ''}','${r.mode || ''}','${r.minutes ?? ''}','${r.address || ''}','${r.vapiCallId || ''}','${r.requestKey || ''}','${r.fingerprint || ''}','${r.confirmedAt ?? ''}','${r.acceptedAt ?? ''}','${r.readyAt ?? ''}','${r.arrivedAt ?? ''}','${r.noShowAt ?? ''}','${r.cancelledAt ?? ''}','${r.cancellationReason || ''}','${r.notified ?? ''}','${r.source || ''}','${r.timezone || ''}','${r.createdAt}','${r.updatedAt ?? r.createdAt}',${r.revision})`);
+      pool.query('DELETE FROM fifth_requests');
+      if (rows.length) pool.query('INSERT INTO fifth_requests (' + columns + ') VALUES ' + rows.join(',') + ';');
+      for (const r of records) if (r.events && r.events.length) pool.query('INSERT INTO fifth_request_events (request_id, action, at, actor, actor_code, actor_id, reason, minutes, payload) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)', [r.id, r.events[0].action, r.events[0].at, r.events[0].actor || null, r.events[0].actorCode || r.events[0].actor_id || null, r.events[0].reason ?? null, r.events[0].minutes ?? null, JSON.stringify(r.events[0])]);
+      return;
+    }
+    fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const temporary = this.file + '.tmp';
     fs.writeFileSync(temporary, JSON.stringify(records, null, 2));
     fs.renameSync(temporary, this.file);

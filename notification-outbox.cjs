@@ -9,12 +9,25 @@ async function deliverToWebhook(entry) {
 class NotificationOutbox {
   constructor(file, options = {}) {
     this.file = file;
+    this.backend = options.backend || 'json';
     this.maxAttempts = Number.isInteger(options.maxAttempts) && options.maxAttempts > 0 ? options.maxAttempts : 3;
     this.send = options.send || deliverToWebhook;
+    this.pool = this.backend === 'postgres' ? require('./database.cjs').createPool(process.env.DATABASE_URL) : null;
     this.records = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
   }
   list() { return structuredClone(this.records); }
-  save() { fs.mkdirSync(path.dirname(this.file), { recursive: true }); const temporary = this.file + '.tmp'; fs.writeFileSync(temporary, JSON.stringify(this.records, null, 2)); fs.renameSync(temporary, this.file); }
+  save() {
+    if (this.backend === 'postgres') {
+      const pool = this.pool;
+      pool.query('DELETE FROM fifth_outbox');
+      const insert = this.records.length ? 'INSERT INTO fifth_outbox (id, request_id, kind, channel, to, message, status, attempts, max_attempts, created_at, updated_at, sent_at, last_error) VALUES ' + this.records.map(r => '(' + [r.id,r.requestId,r.kind,r.channel,r.to,r.message,r.status,r.attempts,r.maxAttempts,r.createdAt,r.updatedAt,r.sentAt,r.lastError].map(v => v === null || v === undefined ? 'NULL' : typeof v === 'number' ? String(v) : (typeof v === 'string' ? "'" + v.replace(/'/g, "''") + "'" : 'NULL')).join(',') + ')').join(',') + ';' : 'SELECT 1;';
+      return pool.query(insert);
+    }
+    fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    const temporary = this.file + '.tmp';
+    fs.writeFileSync(temporary, JSON.stringify(this.records, null, 2));
+    fs.renameSync(temporary, this.file);
+  }
   enqueue({ request, kind, channel, message }) {
     const entry = {
       id: 'NTF-' + crypto.randomUUID().slice(0, 8).toUpperCase(),
