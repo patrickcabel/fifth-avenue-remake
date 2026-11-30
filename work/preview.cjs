@@ -2,8 +2,8 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
 const {hostingConfig}=require('../hosting-config.cjs');
 const hosting=hostingConfig(process.env);
 const {DemoAccess}=require('../demo-access.cjs');
-if(hosting.publicOrigin && !hosting.demoMode)throw Error('Public hosting requires DEMO_MODE=true.');
-const demo=hosting.publicOrigin?new DemoAccess(process.env.DEMO_PASSWORD):null;
+if(hosting.publicOrigin && hosting.demoMode && !process.env.DEMO_PASSWORD)throw Error('Public demo hosting requires DEMO_MODE=true with a DEMO_PASSWORD.');
+const demo=hosting.publicOrigin&&hosting.demoMode?new DemoAccess(process.env.DEMO_PASSWORD):null;
 const root = path.resolve(__dirname, '..');
 const {ServiceStore} = require('../service-store.cjs');
 const store = new ServiceStore(process.env.DATA_FILE || path.join(root, 'work', 'data', 'requests.json'), {backend: hosting.databaseUrl ? 'postgres' : 'json'});

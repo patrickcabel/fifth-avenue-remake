@@ -6,17 +6,27 @@ const gate=new DemoAccess('fictional-test-password');
 assert.equal(gate.valid(''),false);assert.ok(gate.valid(gate.unlock('fictional-test-password','test')));
 const dir=fs.mkdtempSync(path.join(__dirname,'store-test-hosting-'));
 const child=spawn(process.execPath,[path.join(__dirname,'preview.cjs')],{env:{...process.env,PORT:'31987',BIND_HOST:'127.0.0.1',PUBLIC_ORIGIN:'https://demo.example.com',DEMO_MODE:'true',DEMO_PASSWORD:'fictional-test-password',DEMO_MANAGER_CODE:'0123',DEMO_MANAGER_PIN:'045',VAPI_WEBHOOK_SECRET:'fictional-webhook-test-token-long-enough-12345',DATA_FILE:path.join(dir,'requests.json'),BACKUP_DIR:path.join(dir,'backups')},stdio:'ignore'});
-function request(url,options={}){return new Promise((resolve,reject)=>{const r=http.request({hostname:'127.0.0.1',port:31987,path:url,method:options.body?'POST':'GET',headers:{host:'demo.example.com',...options.headers}},res=>{let body='';res.on('data',x=>body+=x);res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));});r.on('error',reject);r.end(options.body);});}
+function request(url,options={},port=31987,host='demo.example.com'){return new Promise((resolve,reject)=>{const r=http.request({hostname:'127.0.0.1',port:port,path:url,method:options.body?'POST':'GET',headers:{host:host,...options.headers}},res=>{let body='';res.on('data',x=>body+=x);res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));});r.on('error',reject);r.end(options.body);});}
 (async()=>{try{
-  let ready=false;for(let n=0;n<50;n++){try{if((await request('/api/health')).status===200){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,100));}assert.ok(ready,'hosted server starts');
-  assert.equal((await request('/dashboard.html')).headers.location,'/demo-access.html');
-  assert.equal((await request('/api/requests')).status,401);
-  assert.equal((await request('/api/health',{headers:{host:'evil.example.com'}})).status,403);
-  assert.equal((await request('/vapi/tools',{body:'{}'})).status,401);
-  const unlock=await request('/demo/unlock',{body:JSON.stringify({password:'fictional-test-password'}),headers:{origin:'https://demo.example.com','content-type':'application/json'}});assert.equal(unlock.status,200);
+  let ready=false;for(let n=0;n<50;n++){try{if((await request('/api/health',{},31987,'demo.example.com')).status===200){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,100));}assert.ok(ready,'hosted server starts');
+  assert.equal((await request('/dashboard.html',{},31987,'demo.example.com')).headers.location,'/demo-access.html');
+  assert.equal((await request('/api/requests',{},31987,'demo.example.com')).status,401);
+  assert.equal((await request('/api/health',{headers:{host:'evil.example.com'}},31987,'evil.example.com')).status,403);
+  assert.equal((await request('/vapi/tools',{body:'{}'},31987,'demo.example.com')).status,401);
+  const unlock=await request('/demo/unlock',{body:JSON.stringify({password:'fictional-test-password'}),headers:{origin:'https://demo.example.com','content-type':'application/json'}},31987,'demo.example.com');assert.equal(unlock.status,200);
   const cookie=unlock.headers['set-cookie'][0].split(';')[0];
-  const login=await request('/api/auth/login',{body:JSON.stringify({code:'0123',pin:'045'}),headers:{cookie,origin:'https://demo.example.com','content-type':'application/json'}});assert.equal(login.status,200);assert.match(login.headers['set-cookie'][0],/Secure/);
-  const both=cookie+'; '+login.headers['set-cookie'][0].split(';')[0];assert.equal((await request('/api/requests',{headers:{cookie:both}})).status,200);
-  assert.equal((await request('/api/pickup-status',{body:'{}',headers:{cookie:both,origin:'https://evil.example.com','content-type':'application/json'}})).status,403);
-  console.log('PASS: hosted startup, demo gate, manager seed, secure cookies, public webhook authentication, host and origin checks');
+  const login=await request('/api/auth/login',{body:JSON.stringify({code:'0123',pin:'045'}),headers:{cookie,origin:'https://demo.example.com','content-type':'application/json'}},31987,'demo.example.com');assert.equal(login.status,200);assert.match(login.headers['set-cookie'][0],/Secure/);
+  const both=cookie+'; '+login.headers['set-cookie'][0].split(';')[0];assert.equal((await request('/api/requests',{headers:{cookie:both}},31987,'demo.example.com')).status,200);
+  assert.equal((await request('/api/pickup-status',{body:'{}',headers:{cookie:both,origin:'https://evil.example.com','content-type':'application/json'}},31987,'demo.example.com')).status,403);
+  const liveDir=fs.mkdtempSync(path.join(__dirname,'store-test-live-'));
+  const liveEnv={...process.env,PORT:'31988',BIND_HOST:'127.0.0.1',PUBLIC_ORIGIN:'https://fifthavenue-demo.onrender.com',DEMO_MODE:'false',DEMO_MANAGER_CODE:'0123',DEMO_MANAGER_PIN:'045',VAPI_WEBHOOK_SECRET:'fictional-webhook-test-token-long-enough-12345',DATA_FILE:path.join(liveDir,'requests.json'),BACKUP_DIR:path.join(liveDir,'backups')};
+  delete liveEnv.DEMO_PASSWORD;
+  const live=spawn(process.execPath,[path.join(__dirname,'preview.cjs')],{env:liveEnv,stdio:'ignore'});
+  let liveReady=false;for(let n=0;n<50;n++){try{if((await request('/api/health',{},31988,'fifthavenue-demo.onrender.com')).status===200){liveReady=true;break;}}catch{}await new Promise(r=>setTimeout(r,100));}assert.ok(liveReady,'live hosted server starts');
+  assert.equal((await request('/api/health',{},31988,'fifthavenue-demo.onrender.com')).status,200);
+  assert.equal((await request('/api/requests',{},31988,'fifthavenue-demo.onrender.com')).status,401);
+  assert.equal((await request('/dashboard.html',{},31988,'fifthavenue-demo.onrender.com')).status,302);
+  assert.equal((await request('/dashboard.html',{},31988,'fifthavenue-demo.onrender.com')).headers.location,'/login.html');
+  live.kill();await new Promise(r=>live.once('exit',r));fs.rmSync(liveDir,{recursive:true,force:true});
+  console.log('PASS: hosted demo gate, live mode without demo gate, manager seed, secure cookies, public webhook authentication, host and origin checks');
 }finally{child.kill();await new Promise(r=>child.once('exit',r));fs.rmSync(dir,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});
