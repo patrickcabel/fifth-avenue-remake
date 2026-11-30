@@ -74,6 +74,8 @@ Reservation tools are get_reservation_context, submit_reservation_request,
 get_reservation_status, check_reservation_slot, and cancel_reservation. Add
 reservation-prompt.txt to the assistant prompt
 and remove older instructions saying reservations are unsupported.
+See CANCEL-TOOLS-SETUP.md for the step-by-step setup of the two cancellation
+tools, including the exact tool JSON, prompt blocks and test script.
 Reservation requests remain pending until staff confirms. Capacity and configured
 service hours are checked; each phone request provisionally uses one table until
 staff allocates the correct number. Defaults are 40 total tables, 10 protected
