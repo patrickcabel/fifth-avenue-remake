@@ -17,20 +17,22 @@ const tools=[
   },additionalProperties:false}},
   {name:'get_pickup_status',description:'Check whether the restaurant is accepting pickup orders. Call before taking an order.',parameters:empty},
   {name:'search_pickup_menu',description:'Find available pickup dishes and authoritative CAD prices. Use returned menuId values in orders; narrow the query when results are truncated.',parameters:{type:'object',properties:{query:{type:'string',description:'Dish name or category, such as salmon roll, ramen, or appetizers.'}},additionalProperties:false}},
-  {name:'submit_pickup_order',description:'Submit one pickup request per call only after reading it back and receiving explicit customer approval. It remains pending until staff accepts. Retry interrupted calls with identical arguments.',parameters:{type:'object',properties:{
+  {name:'submit_pickup_order',description:'Submit one pickup request per call only after reading it back and receiving explicit customer approval. It remains pending until staff accepts. The response includes a six-digit confirmation number. Retry interrupted calls with identical arguments.',parameters:{type:'object',properties:{
     name:{type:'string',description:'Confirmed customer name.'},phone:{type:'string',description:'Confirmed callback number, digits and optional +, spaces, parentheses or hyphens.'},
     customerConfirmed:{type:'boolean',description:'True only after the customer explicitly approves the read-back.'},
     note:{type:'string',description:'Order-level requests for staff review.'},
     items:{type:'array',minItems:1,maxItems:50,items:{type:'object',properties:{menuId:{type:'string'},qty:{type:'integer',minimum:1,maximum:99},note:{type:'string',description:'Required dish choices or special requests; staff must review.'}},required:['menuId','qty'],additionalProperties:false}}
   },required:['name','phone','customerConfirmed','items'],additionalProperties:false}},
-  {name:'cancel_pickup_order',description:'Cancel a pending pickup order before the kitchen starts preparing it. Identify it first with get_current_order_status. Accepted, ready, completed or declined orders cannot be cancelled by phone.',parameters:{type:'object',properties:{
+  {name:'cancel_pickup_order',description:'Cancel a pending or accepted pickup order before the kitchen starts preparing it. Identify it first with get_current_order_status. Preparing, ready, completed or declined orders cannot be cancelled by phone.',parameters:{type:'object',properties:{
     phone:{type:'string',description:'Callback phone number used when placing the order.'},
-    orderId:{type:'string',description:'Order reference from the original order.'}
+    orderId:{type:'string',description:'Order reference from the original order.'},
+    confirmationNumber:{type:'string',description:'Six-digit order confirmation number given to the caller.'}
   },required:[],additionalProperties:false}},
-  {name:'get_current_order_status',description:'Check pickup order status using customer name and original callback number on a later call. No reference is required. If multiple orders match, ask which placement date/time and select the returned orderId. Omit parameters for this call’s new order.',parameters:{type:'object',properties:{
-    name:{type:'string',description:'Customer name used when placing the order. Required with phone for callbacks.'},
-    phone:{type:'string',description:'Original callback phone number. Required with name for callbacks.'},
-    orderId:{type:'string',description:'Optional internal selection from returned candidates if multiple orders match. Never require the caller to provide a reference.'}
+  {name:'get_current_order_status',description:'Check pickup order status. On a later call, use the six-digit confirmation number with the callback phone, or the customer name and original callback phone number. If multiple orders match, ask which placement date/time and select the returned orderId. Omit parameters for this call’s new order.',parameters:{type:'object',properties:{
+    name:{type:'string',description:'Customer name used when placing the order. Required with phone when no confirmation number is available.'},
+    phone:{type:'string',description:'Original callback phone number. Required with name, or with confirmationNumber on a callback.'},
+    orderId:{type:'string',description:'Optional internal selection from returned candidates if multiple orders match. Never require the caller to provide a reference.'},
+    confirmationNumber:{type:'string',description:'Six-digit order confirmation number given to the caller. Use with phone on a callback.'}
   },additionalProperties:false}}
 ].map(fn=>({type:'function',async:false,function:fn,server:{url:'https://YOUR-TUNNEL.trycloudflare.com/vapi/tools',credentialId:'YOUR_VAPI_CUSTOM_CREDENTIAL_ID'}}));
 const json=JSON.stringify(tools,null,2)+'\n';

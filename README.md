@@ -32,9 +32,12 @@ Previous browser-only demo data is not imported.
 
 Orders are pickup-only. Staff set the preparation estimate before acceptance;
 the dashboard records a pickup time in Calgary time. Orders progress through
-pending → accepted → ready for pickup → collected (completed in storage).
-Legacy demo delivery orders are excluded. Delivery remains with Skip and Uber
-Eats; this dashboard does not import or manage their orders.
+pending → accepted → preparing → ready for pickup → collected (completed in
+storage). Staff click **Start preparing** when the kitchen begins, which is the
+last point a caller can cancel. Every order also receives a unique six-digit
+confirmation number for phone callbacks. Legacy demo delivery orders are
+excluded. Delivery remains with Skip and Uber Eats; this dashboard does not
+import or manage their orders.
 
 This is a local development system with staff sign-in and Vapi tool integration.
 Use fictional customer information while testing. It has no production database,
@@ -66,15 +69,15 @@ date/time, party size (1–30), and notes. Save pending for review or choose Con
 by staff after checking availability. Confirmed bookings are saved atomically
 with a staff decision event; no automatic capacity check or customer SMS is sent.
 
-Vapi callers can check a prior order by supplying the customer name and original
-callback phone number to get_current_order_status. Both must match. Phone
-formatting is normalized, including optional +1 for North American numbers.
-The tool returns a status summary, not customer contact details. Same-call
-lookups still work without parameters; paused pickup does not block lookups.
-No reference is required from the caller. Names ignore case and repeated spaces.
-Active orders are preferred over history. Multiple matches require selection by
-placement date/time; the agent passes the selected candidate's orderId along with
-the same name and phone. Name-only and phone-only lookups are not provided.
+Vapi callers can check a prior order with the six-digit confirmation number and
+original callback phone, or with the customer name and original callback phone
+number, using get_current_order_status. Phone formatting is normalized, including
+optional +1 for North American numbers. The tool returns a status summary, not
+customer contact details. Same-call lookups still work without parameters; paused
+pickup does not block lookups. Names ignore case and repeated spaces. Active
+orders are preferred over history. Multiple matches require selection by placement
+date/time; the agent passes the selected candidate's orderId along with the same
+verified details. Name-only and phone-only lookups are not provided.
 
 Staff can pause/resume new pickup orders without interrupting existing orders
 or reservations. The setting persists across restarts in pickup-settings.json.

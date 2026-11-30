@@ -31,6 +31,7 @@ dialog, textarea { background: var(--panel); color: var(--ink); }
 :focus-visible { outline: 2px solid var(--gold); }
 
 .badge.ready { background: #293327; color: #cad8b6; }
+.badge.preparing { background: #33301f; color: #e8d79b; }
 #order-dialog { width: min(1000px, 95vw); max-height: 92vh; overflow-y: auto; }
 #order-dialog input { display: block; width: 100%; border: 1px solid var(--line); border-radius: 4px; background: var(--bg-soft); color: var(--ink); padding: 10px; margin-top: 8px; }
 .customer-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }

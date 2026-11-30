@@ -56,21 +56,23 @@ Use fictional customer information only.
 
 1. Enable dashboard chime, then ask for two miso soups.
 2. Confirm a fictional name and callback number and approve the read-back.
-3. Verify exactly one pending order appears, labeled Vapi phone agent.
-4. Accept it with a pickup estimate. Ask the assistant for the current status.
+3. Verify exactly one pending order appears, labeled Vapi phone agent, with a
+   six-digit confirmation number.
+4. Accept it with a pickup estimate, click **Start preparing**, then ask the
+   assistant for the current status.
 5. Mark miso soup sold out and verify the agent stops offering it.
 6. Pause pickup and verify a new test call cannot submit an order.
 
 The backend deduplicates repeated submissions by Vapi call ID, even if tool
 call IDs change. One order is supported per call; edits after submission and
 post-submission changes are not connected. Callback status lookup is supported
-using both the customer name and callback phone number. Update the
-get_current_order_status schema from tools.json and save the assistant prompt.
-No order reference is required from callers. Multiple matching orders require
+using the six-digit confirmation number with the callback phone, or the customer
+name and callback phone number. Update the get_current_order_status schema from
+tools.json and save the assistant prompt. Multiple matching orders require
 clarification by placement date/time before selecting a returned orderId.
-Only staff can accept/decline. Callers can cancel a pending order with
-cancel_pickup_order before the kitchen accepts it and starts preparing; the tool
-takes only the callback phone and an optional orderId.
+Only staff can accept/decline. Callers can cancel a pending or accepted order
+with cancel_pickup_order before the kitchen starts preparing it; the tool takes
+the callback phone plus an optional orderId or confirmationNumber.
 Reservation tools are get_reservation_context, submit_reservation_request,
 get_reservation_status, check_reservation_slot, and cancel_reservation.
 cancel_reservation works only before the booked Calgary date and time.

@@ -26,9 +26,21 @@ const supplied = value => value !== undefined && value !== null && !(typeof valu
 // is still honoured when present, but the tool schema only requires the phone.
 function locateOrder(store, args, callId, normalizeName, normalizePhone) {
   const hasSelection = supplied(args.orderId);
+  const hasConfirmation = supplied(args.confirmationNumber);
   const hasPhone = supplied(args.phone);
   const phone = hasPhone ? normalizePhone(args.phone) : null;
+  const confirmation = hasConfirmation ? String(args.confirmationNumber).trim() : '';
   if (hasPhone && !phone) return {error:'Please provide a valid callback phone number used when placing the order.'};
+  if (hasConfirmation && !/^\d{6}$/.test(confirmation)) return {error:'Please provide the six-digit order confirmation number.'};
+  if (hasConfirmation) {
+    const matches = store.list().filter(r => r.type === 'order' && r.confirmationNumber === confirmation);
+    if (!matches.length) return {error:'Unable to verify an order with that confirmation number. Please check it or contact restaurant staff.'};
+    const order = matches.find(r => phone ? normalizePhone(r.phone) === phone : r.vapiCallId === callId);
+    if (!order) return {error: phone
+      ? 'Unable to verify an order with those details. Please check the confirmation number and phone number.'
+      : 'For an order from a previous call, ask for the callback phone number used when placing the order, then try again with the confirmation number and phone.'};
+    return {order};
+  }
   if (!hasSelection && !hasPhone) {
     const order = store.list().find(r => r.type === 'order' && r.vapiCallId === callId);
     if (!order) return {error:'For an order from a previous call, ask for the callback phone number used when placing the order.'};
@@ -56,14 +68,14 @@ function locateOrder(store, args, callId, normalizeName, normalizePhone) {
     } else matches = [];
   }
   if (!matches.length) return {error:'Unable to verify an order with that phone number. Please check it or contact restaurant staff.'};
-  const active = matches.filter(r => ['pending','accepted','ready'].includes(r.status));
+  const active = matches.filter(r => ['pending','accepted','preparing','ready'].includes(r.status));
   if (active.length) matches = active;
   if (matches.length > 1) return {needsSelection:true, matches};
   return {order:matches[0]};
 }
 
 function summarizeOrder(r, now = Date.now()) {
-  const hasEstimate = ['accepted','ready'].includes(r.status) && Number.isFinite(r.readyAt);
+  const hasEstimate = ['accepted','preparing','ready'].includes(r.status) && Number.isFinite(r.readyAt);
   const localTime = hasEstimate ? new Intl.DateTimeFormat('en-CA', {
     timeZone:'America/Edmonton',hour:'numeric',minute:'2-digit',timeZoneName:'short'
   }).format(r.readyAt) : null;
@@ -71,27 +83,35 @@ function summarizeOrder(r, now = Date.now()) {
     timeZone:'America/Edmonton',year:'numeric',month:'long',day:'numeric'
   }).format(r.readyAt) : null;
   const remaining = hasEstimate ? Math.max(0,Math.ceil((r.readyAt-now)/60000)) : null;
-  let customerMessage = 'Your request is waiting for restaurant approval. A pickup time has not been confirmed yet.';
+  const spokenConfirmation = r.confirmationNumber ? String(r.confirmationNumber).split('').join(' ') : '';
+  const confirmation = spokenConfirmation ? ' Your confirmation number is '+spokenConfirmation+'.' : '';
+  let customerMessage = 'Your order is waiting for restaurant approval.'+confirmation+' A pickup time has not been confirmed yet.';
   if (r.status === 'accepted') {
     customerMessage = hasEstimate
       ? (r.readyAt > now
-        ? 'The restaurant accepted your order. Your estimated pickup time is '+localTime+' on '+localDate+', about '+remaining+' minutes from now.'
-        : 'The restaurant accepted your order. Its estimated pickup time was '+localTime+' on '+localDate+'. It has not yet been marked ready for pickup.')
+        ? 'The restaurant accepted your order and will start preparing it soon.'+confirmation+' Your estimated pickup time is '+localTime+' on '+localDate+', about '+remaining+' minutes from now.'
+        : 'The restaurant accepted your order and will start preparing it soon.'+confirmation+' Its estimated pickup time was '+localTime+' on '+localDate+'. It has not yet been marked ready for pickup.')
       : 'The restaurant accepted your order, but no pickup time is available. Please check with staff.';
-  } else if (r.status === 'ready') customerMessage = 'Your order is ready for pickup at the restaurant.';
-  else if (r.status === 'completed') customerMessage = 'This order has been marked collected.';
-  else if (r.status === 'cancelled') customerMessage = 'This order was cancelled.'+(r.cancellationReason ? ' Reason: '+r.cancellationReason : '');
-  else if (r.status === 'declined') customerMessage = 'The restaurant declined this order.'+(r.reason ? ' Reason provided: '+r.reason : '');
+  } else if (r.status === 'preparing') {
+    customerMessage = hasEstimate
+      ? (r.readyAt > now
+        ? 'The kitchen has started preparing your order.'+confirmation+' Your estimated pickup time is '+localTime+' on '+localDate+', about '+remaining+' minutes from now.'
+        : 'The kitchen has started preparing your order.'+confirmation+' Its estimated pickup time was '+localTime+' on '+localDate+'. It has not yet been marked ready for pickup.')
+      : 'The kitchen has started preparing your order, but no pickup time is available. Please check with staff.';
+  } else if (r.status === 'ready') customerMessage = 'Your order is ready for pickup at the restaurant.'+confirmation;
+  else if (r.status === 'completed') customerMessage = 'This order has been marked collected.'+confirmation;
+  else if (r.status === 'cancelled') customerMessage = 'This order was cancelled.'+confirmation+(r.cancellationReason ? ' Reason: '+r.cancellationReason : '');
+  else if (r.status === 'declined') customerMessage = 'The restaurant declined this order.'+confirmation+(r.reason ? ' Reason provided: '+r.reason : '');
   return {
-    found:true,needsSelection:false,lookupOutcome:'order_found',orderId:r.id,orderReference:r.id,status:r.status,subtotalCents:r.subtotal,currency:'CAD',
-    callbackLookupInstruction:'On a later call, ask for the customer name and callback phone number used for the order. No order reference is required.',
+    found:true,needsSelection:false,lookupOutcome:'order_found',orderId:r.id,orderReference:r.id,confirmationNumber:r.confirmationNumber || null,status:r.status,subtotalCents:r.subtotal,currency:'CAD',
+    callbackLookupInstruction:'On a later call, ask for the six-digit confirmation number, or the customer name and callback phone number used for the order.',
     pickupReadyAt:hasEstimate ? new Date(r.readyAt).toISOString() : null,
     pickupTimeLocal:localTime,pickupDateLocal:localDate,
     preparationMinutes:hasEstimate ? r.minutes : null,
     estimatedMinutesRemaining:remaining,
     timezone:'America/Edmonton',declineReason:r.reason || null,
     customerNotified:false,customerMessage,
-    message:'An order was found. Answer using customerMessage; do not ask for another identifier or say the name and phone were insufficient. The time is already in Calgary local time. It is an estimate until status is ready. No payment or SMS has been sent.'
+    message:'An order was found. Answer using customerMessage; do not ask for another identifier or say the name and phone were insufficient. The six-digit confirmationNumber is the caller-facing reference. The time is already in Calgary local time. It is an estimate until status is ready. No payment or SMS has been sent.'
   };
 }
 
@@ -162,12 +182,13 @@ function handleTools(store, payload, publish = () => {}, audit = () => {}) {
               found:true,needsSelection:true,status:'selection_required',
               candidates:found.matches.sort((a,b)=>b.createdAt-a.createdAt).slice(0,5).map(r=>({
                 orderId:r.id,
+                confirmationNumber:r.confirmationNumber || null,
                 placedAtLocal:new Intl.DateTimeFormat('en-CA',{timeZone:'America/Edmonton',month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}).format(r.createdAt),
                 itemSummary:(r.items||[]).slice(0,3).map(i=>i.qty+' × '+i.name).join(', '),
                 status:r.status
               })),
               customerMessage:'I found more than one order with that phone number. Which one would you like to cancel?',
-              instruction:'Matching orders WERE found. Ask the caller to identify the order by placement time or items, then call cancel_pickup_order again with the same phone number plus that orderId. Never guess.'
+              instruction:'Matching orders WERE found. Ask the caller to identify the order by placement time, item summary, or confirmation number, then call cancel_pickup_order again with the same phone number plus that orderId. Never guess.'
             };
             break;
           }
@@ -176,8 +197,8 @@ function handleTools(store, payload, publish = () => {}, audit = () => {}) {
             result = {...summarizeOrder(order), alreadyCancelled:true, customerMessage:'This order is already cancelled. Nothing else is needed.'};
             break;
           }
-          if (order.status !== 'pending') {
-            throw Error(order.status === 'accepted'
+          if (!['pending','accepted'].includes(order.status)) {
+            throw Error(order.status === 'preparing'
               ? 'The kitchen has already started preparing this order, so it is too late to cancel. Ask the caller to contact the restaurant directly.'
               : order.status === 'ready'
                 ? 'This order is already ready for pickup, so it cannot be cancelled by phone. Ask the caller to contact the restaurant directly.'
@@ -186,16 +207,29 @@ function handleTools(store, payload, publish = () => {}, audit = () => {}) {
           const reason = typeof args.reason === 'string' && args.reason.trim() ? args.reason.trim().slice(0,300) : 'Cancelled by the customer by phone.';
           const cancelled = store.update(order.id, {revision:order.revision, action:'cancel_order', reason});
           publish();
-          result = {...summarizeOrder(cancelled), cancelled:true, customerMessage:'Order '+cancelled.id+' has been cancelled. Nothing will be prepared and no payment was taken.'};
+          const reference = cancelled.confirmationNumber ? String(cancelled.confirmationNumber).split('').join(' ') : cancelled.id;
+          result = {...summarizeOrder(cancelled), cancelled:true, customerMessage:'Order '+reference+' has been cancelled. Nothing will be prepared and no payment was taken.'};
           break;
         }
         case 'get_current_order_status': {
           let order;
           const supplied=value=>value !== undefined && value !== null && !(typeof value === 'string' && !value.trim());
           const hasSelection=supplied(args.orderId);
-          const callbackLookup=supplied(args.name) || hasSelection || supplied(args.phone);
-          Object.assign(diagnostic,{mode:callbackLookup?'callback':'same_call',nameProvided:supplied(args.name),phoneProvided:supplied(args.phone),selectionProvided:hasSelection});
-          if (callbackLookup) {
+          const hasConfirmation=supplied(args.confirmationNumber);
+          const callbackLookup=supplied(args.name) || hasSelection || supplied(args.phone) || hasConfirmation;
+          Object.assign(diagnostic,{mode:callbackLookup?'callback':'same_call',nameProvided:supplied(args.name),phoneProvided:supplied(args.phone),selectionProvided:hasSelection,confirmationProvided:hasConfirmation});
+          if (hasConfirmation) {
+            const confirmation=String(args.confirmationNumber).trim();
+            if (!/^\d{6}$/.test(confirmation)) throw Error('Please provide the six-digit order confirmation number.');
+            const phone=supplied(args.phone)?normalizePhone(args.phone):null;
+            if (supplied(args.phone) && !phone) throw Error('Please provide a valid callback phone number used when placing the order.');
+            let matches=store.list().filter(r=>r.type === 'order' && r.confirmationNumber === confirmation);
+            matches=phone ? matches.filter(r=>normalizePhone(r.phone) === phone) : matches.filter(r=>r.vapiCallId === callId);
+            if (!matches.length) throw Error(phone
+              ? 'Unable to verify an order with that confirmation number and phone number. Please check them or contact restaurant staff.'
+              : 'For an order from a previous call, ask for the callback phone number used when placing the order, then call this tool again with the confirmation number and phone.');
+            order=matches[0];
+          } else if (callbackLookup) {
             const name=normalizeName(args.name);
             const phone=normalizePhone(args.phone);
             if (!name || !phone) throw Error('Please provide the customer name and callback phone number used when placing the order.');
@@ -214,7 +248,7 @@ function handleTools(store, payload, publish = () => {}, audit = () => {}) {
               const selection=args.orderId.trim().toUpperCase();
               matches=matches.filter(r=>r.id === selection);
             } else {
-              const active=matches.filter(r=>['pending','accepted','ready'].includes(r.status));
+              const active=matches.filter(r=>['pending','accepted','preparing','ready'].includes(r.status));
               if (active.length) matches=active;
             }
             if (!matches.length) throw Error('Unable to verify an order with those details. Please check the name and phone number or contact restaurant staff.');
@@ -224,11 +258,12 @@ function handleTools(store, payload, publish = () => {}, audit = () => {}) {
                 found:true,needsSelection:true,lookupOutcome:'multiple_orders_found',matchCount:matches.length,status:'selection_required',
                 candidates:matches.sort((a,b)=>b.createdAt-a.createdAt).slice(0,5).map(r=>({
                   orderId:r.id,
+                  confirmationNumber:r.confirmationNumber || null,
                   placedAtLocal:new Intl.DateTimeFormat('en-CA',{timeZone:'America/Edmonton',month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'}).format(r.createdAt),
                   itemSummary:r.items.slice(0,3).map(i=>i.qty+' × '+i.name).join(', ')
                 })),
                 customerMessage:'I found more than one order under that name and phone number. Could you tell me approximately when you placed your order or what you ordered?',
-                instruction:'The orders WERE FOUND. Do not say no order was found. Candidates are newest first. Ask the caller to identify the order using placement time or item summary; if they explicitly request their most recent order, select the first candidate. Then call get_current_order_status with that orderId and the SAME verified name and phone. Do not omit name and phone on this callback. If still ambiguous, refer to staff.'
+                instruction:'The orders WERE FOUND. Do not say no order was found. Candidates are newest first. Ask the caller to identify the order using placement time, item summary, or confirmation number; if they explicitly request their most recent order, select the first candidate. Then call get_current_order_status with that orderId and the SAME verified name and phone. Do not omit name and phone on this callback. If still ambiguous, refer to staff.'
               };
               break;
             }

@@ -11,7 +11,7 @@ const {NotificationOutbox} = require('../notification-outbox.cjs');
 const {StaffAuth} = require('../staff-auth.cjs');
 const {SCHEMA, createPool, closeDatabase} = require('../database.cjs');
 
-const COLUMNS = 36;
+const COLUMNS = 38;
 
 class FakePool {
   constructor(data = {}) {
@@ -61,6 +61,10 @@ async function main() {
     assert.ok(/items\s+JSONB/i.test(SCHEMA), 'requests must persist order items');
     assert.ok(/subtotal\s+INTEGER/i.test(SCHEMA), 'requests must persist the order subtotal');
     assert.ok(/ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS items/i.test(SCHEMA), 'existing databases need the items column added');
+    assert.ok(/confirmation_number\s+TEXT/i.test(SCHEMA), 'orders must persist a six-digit confirmation number');
+    assert.ok(/ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS confirmation_number/i.test(SCHEMA), 'existing databases need the confirmation number column added');
+    assert.ok(/preparing_at\s+BIGINT/i.test(SCHEMA), 'orders must persist when preparation began');
+    assert.ok(/ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS preparing_at/i.test(SCHEMA), 'existing databases need the preparing column added');
 
     // 3. Writes must update in-memory state and reach the database.
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fifth-pg-'));
@@ -79,9 +83,11 @@ async function main() {
     assert.equal(fake.inserted.requests.params.length, COLUMNS);
     assert.ok(fake.inserted.requests.params.includes(order.id));
     assert.ok(!fake.inserted.requests.sql.includes("''"), 'writes must not interpolate empty strings for NULL');
-    assert.match(fake.inserted.requests.sql, /^INSERT INTO fifth_requests \(id, type, name, .*revision\) VALUES \(\$1, \$2, .*\$36\)$/, 'request insert must bind every column');
+    assert.match(fake.inserted.requests.sql, /^INSERT INTO fifth_requests \(id, type, name, .*confirmation_number, preparing_at\) VALUES \(\$1, \$2, .*\$38\)$/, 'request insert must bind every column');
     assert.ok(!fake.inserted.requests.params.includes(undefined), 'bound parameters must never be undefined');
     assert.equal(JSON.parse(fake.inserted.requests.params[30])[0].menuId, 'sushi-rolls-1', 'items must be stored as JSON');
+    assert.match(fake.inserted.requests.params[36], /^\d{6}$/, 'the confirmation number must be persisted');
+    assert.equal(fake.inserted.requests.params[37], null, 'preparing_at stays empty until the kitchen starts');
     assert.ok(fake.inserted.events, 'request events must be written');
     assert.equal(fake.inserted.events.params[0], order.id);
 
@@ -95,6 +101,7 @@ async function main() {
         cancelled_at: null, cancellation_reason: null, notified: null, source: 'vapi', timezone: 'America/Edmonton',
         reason: null, subtotal: null, items: null, marked_ready_at: null, collected_at: null,
         created_at: '1764000000000', updated_at: null, revision: 2,
+        confirmation_number: '483920', preparing_at: '1765000000000',
       }],
       events: [
         { request_id: 'RES-ABCD1234', action: 'created', at: '1764000000000', actor: null, actor_code: null, reason: null, minutes: null, payload: { action: 'created', at: 1764000000000 } },
@@ -109,9 +116,29 @@ async function main() {
     assert.equal(stored.guests, 4);
     assert.equal(stored.tableCount, 2);
     assert.equal(stored.confirmedAt, 1765000000000);
+    assert.equal(stored.confirmationNumber, '483920');
+    assert.equal(stored.preparingAt, 1765000000000);
     assert.equal(stored.events.length, 2);
     assert.equal(stored.events[0].action, 'created');
     assert.equal(stored.events[1].action, 'accept');
+
+    // 4b. Orders created before confirmation numbers existed get one on boot.
+    const fakeBackfill = new FakePool({
+      requests: [{
+        id: 'ORD-BACKFILL', type: 'order', name: 'Old Guest', phone: '5550103', email: null, note: '',
+        status: 'accepted', guests: null, date: null, time: null, table_count: null, duration_minutes: null,
+        mode: 'Pickup', minutes: 25, address: null, vapi_call_id: null, request_key: null, fingerprint: null,
+        confirmed_at: null, accepted_at: '1764000000000', ready_at: '1764001500000', arrived_at: null, no_show_at: null,
+        cancelled_at: null, cancellation_reason: null, notified: null, source: 'vapi', timezone: null,
+        reason: null, subtotal: 800, items: [{ menuId: 'appetizers-22', name: 'Miso Soup', qty: 2, price: 400, note: '' }],
+        marked_ready_at: null, collected_at: null, created_at: '1764000000000', updated_at: null, revision: 2,
+        confirmation_number: null, preparing_at: null,
+      }],
+    });
+    const backfilled = new ServiceStore(path.join(dir, 'requests-backfill.json'), { backend: 'postgres', pool: fakeBackfill });
+    await backfilled.ready();
+    assert.match(backfilled.list()[0].confirmationNumber, /^\d{6}$/, 'existing orders get a confirmation number on boot');
+    assert.ok(fakeBackfill.inserted.requests, 'backfilled confirmation numbers must be saved');
 
     // 5. Outbox rows keep the recipient payload as JSON.
     const fake3 = new FakePool();

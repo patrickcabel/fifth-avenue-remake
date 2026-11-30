@@ -14,7 +14,8 @@ const COLUMNS = [
   'table_count','duration_minutes','mode','minutes','address','vapi_call_id',
   'request_key','fingerprint','confirmed_at','accepted_at','ready_at','arrived_at',
   'no_show_at','cancelled_at','cancellation_reason','notified','source','timezone',
-  'reason','subtotal','items','marked_ready_at','collected_at','created_at','updated_at','revision'
+  'reason','subtotal','items','marked_ready_at','collected_at','created_at','updated_at','revision',
+  'confirmation_number','preparing_at'
 ];
 
 const numeric = (value) => value === null || value === undefined ? null : Number(value);
@@ -27,7 +28,8 @@ function requestRow(r) {
     r.requestKey ?? null, r.fingerprint ?? null, numeric(r.confirmedAt), numeric(r.acceptedAt), numeric(r.readyAt), numeric(r.arrivedAt),
     numeric(r.noShowAt), numeric(r.cancelledAt), r.cancellationReason ?? null, typeof r.notified === 'boolean' ? r.notified : null, r.source ?? null, r.timezone ?? null,
     r.reason ?? null, numeric(r.subtotal), Array.isArray(r.items) ? JSON.stringify(r.items) : null, numeric(r.markedReadyAt), numeric(r.collectedAt),
-    numeric(r.createdAt), numeric(r.updatedAt ?? r.createdAt), r.revision
+    numeric(r.createdAt), numeric(r.updatedAt ?? r.createdAt), r.revision,
+    r.confirmationNumber ?? null, numeric(r.preparingAt)
   ];
 }
 
@@ -81,6 +83,8 @@ function recordFromRow(row, events) {
   if (row.marked_ready_at !== null) r.markedReadyAt = Number(row.marked_ready_at);
   if (row.collected_at !== null) r.collectedAt = Number(row.collected_at);
   if (row.updated_at !== null) r.updatedAt = Number(row.updated_at);
+  if (row.confirmation_number != null) r.confirmationNumber = row.confirmation_number;
+  if (row.preparing_at != null) r.preparingAt = Number(row.preparing_at);
   return r;
 }
 
@@ -107,7 +111,10 @@ class ServiceStore {
   // and a failed attempt is retried after a cooldown so a suspended database
   // that wakes up reconnects without a restart.
   ready() {
-    if (this.backend !== 'postgres') return Promise.resolve(this);
+    if (this.backend !== 'postgres') {
+      if (this.ensureConfirmationNumbers()) this.commit(this.records);
+      return Promise.resolve(this);
+    }
     if (this.readyPromise && (!this.dbError || Date.now() < this.nextRetryAt)) return this.readyPromise;
     this.nextRetryAt = Date.now() + 30000;
     this.readyPromise = (async () => {
@@ -119,8 +126,10 @@ class ServiceStore {
         const stored = await this.loadRequests();
         if (stored.length) {
           this.records = stored;
-        } else if (this.records.length) {
-          // First boot against a fresh database: seed it from local records.
+        }
+        // Orders created before confirmation numbers existed still need one,
+        // and a fresh database may need seeding from local records.
+        if (this.ensureConfirmationNumbers() || (!stored.length && this.records.length)) {
           await this.persist(this.records);
         }
         await Promise.all([this.menu.ready(), this.pickup.ready(), this.reservationRules.ready(), this.outbox.ready()]);
@@ -154,6 +163,27 @@ class ServiceStore {
   }
 
   list() { return structuredClone(this.records); }
+  confirmationNumbers(records=this.records) {
+    return new Set(records.filter(r=>r.type==='order'&&typeof r.confirmationNumber==='string').map(r=>r.confirmationNumber));
+  }
+  allocateConfirmationNumber(records=this.records) {
+    const used=this.confirmationNumbers(records);
+    for(let attempt=0;attempt<10000;attempt++) {
+      const number=String(crypto.randomInt(100000,1000000));
+      if(!used.has(number)) return number;
+    }
+    throw Error('Unable to allocate an order confirmation number right now.');
+  }
+  ensureConfirmationNumbers(records=this.records) {
+    let changed=false;
+    for(const r of records) {
+      if(r.type==='order' && !r.confirmationNumber) {
+        r.confirmationNumber=this.allocateConfirmationNumber(records);
+        changed=true;
+      }
+    }
+    return changed;
+  }
   reservationCheck(candidate){return this.reservationRules.check(candidate,this.records);}
   autoCancelNoShows(now=Date.now()){
     const records=this.list();let changed=0;
@@ -235,6 +265,7 @@ class ServiceStore {
       });
       r.subtotal = r.items.reduce((sum,i)=>sum + i.qty*i.price,0);
       r.source = context.source === 'vapi' ? 'vapi' : input.source === 'staff' ? 'staff' : 'simulation';
+      r.confirmationNumber = this.allocateConfirmationNumber();
     } else {
       if (!Number.isInteger(input.guests) || input.guests < 1 || input.guests > 30 || typeof input.date !== 'string' || !input.date || typeof input.time !== 'string' || !input.time) throw new Error('Party size, date, and time are required.');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.time)) throw Error('Choose a valid reservation date and time.');
@@ -293,16 +324,20 @@ class ServiceStore {
       r.acceptedAt = at;
       if (r.type === 'reservation') r.confirmedAt = at;
       if (r.type === 'order') r.readyAt = at + r.minutes * 60000;
-    } else if (input.action === 'ready' && r.type === 'order' && r.status === 'accepted') {
+    } else if (input.action === 'prepare' && r.type === 'order' && r.status === 'accepted') {
+      r.status = 'preparing'; r.preparingAt = at;
+    } else if (input.action === 'ready' && r.type === 'order' && ['accepted','preparing'].includes(r.status)) {
       r.status = 'ready'; r.markedReadyAt = at;
     } else if (input.action === 'complete' && r.type === 'order' && r.status === 'ready') {
       r.status = 'completed'; r.collectedAt = at;
-    } else if (input.action === 'cancel_order' && r.type === 'order' && r.status === 'pending') {
+    } else if (input.action === 'cancel_order' && r.type === 'order' && ['pending','accepted'].includes(r.status)) {
       if (input.reason !== undefined && (typeof input.reason !== 'string' || !input.reason.trim() || input.reason.length > 300)) throw Error('A cancellation reason must be 1–300 characters.');
       r.status = 'cancelled';
       r.cancellationReason = (input.reason || 'Cancelled by the customer by phone.').trim();
       r.cancelledAt = at;
       change = { reason: r.cancellationReason };
+    } else if (input.action === 'cancel_order' && r.type === 'order' && ['preparing','ready','completed'].includes(r.status)) {
+      throw Error('This order can no longer be cancelled because preparation has already begun.');
     } else if (input.action === 'decline' && r.status === 'pending') {
       if (typeof input.reason !== 'string' || !input.reason.trim() || input.reason.length > 300) throw new Error('A decline reason is required.');
       r.status = 'declined'; r.reason = input.reason.trim();

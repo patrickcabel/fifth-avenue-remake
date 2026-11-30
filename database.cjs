@@ -35,13 +35,18 @@ CREATE TABLE IF NOT EXISTS fifth_requests (
   collected_at BIGINT,
   created_at BIGINT NOT NULL,
   updated_at BIGINT,
-  revision INTEGER NOT NULL
+  revision INTEGER NOT NULL,
+  confirmation_number TEXT,
+  preparing_at BIGINT
 );
 ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS reason TEXT;
 ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS subtotal INTEGER;
 ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS items JSONB;
 ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS marked_ready_at BIGINT;
 ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS collected_at BIGINT;
+ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS confirmation_number TEXT;
+ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS preparing_at BIGINT;
+CREATE UNIQUE INDEX IF NOT EXISTS fifth_requests_confirmation_number ON fifth_requests (confirmation_number) WHERE confirmation_number IS NOT NULL;
 CREATE TABLE IF NOT EXISTS fifth_request_events (
   id BIGSERIAL PRIMARY KEY,
   request_id TEXT NOT NULL,
