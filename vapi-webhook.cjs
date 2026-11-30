@@ -21,35 +21,43 @@ function normalizeName(value) {
 
 const supplied = value => value !== undefined && value !== null && !(typeof value === 'string' && !value.trim());
 
-// Shared order lookup for status and cancellation: same-call by call ID, or a
-// callback verified with the customer name and original phone number.
+// Shared order lookup for status and cancellation: same-call by call ID, a
+// callback matched on the original phone number, or a specific orderId. A name
+// is still honoured when present, but the tool schema only requires the phone.
 function locateOrder(store, args, callId, normalizeName, normalizePhone) {
   const hasSelection = supplied(args.orderId);
-  const callbackLookup = supplied(args.name) || hasSelection || supplied(args.phone);
-  if (!callbackLookup) {
+  const hasPhone = supplied(args.phone);
+  const phone = hasPhone ? normalizePhone(args.phone) : null;
+  if (hasPhone && !phone) return {error:'Please provide a valid callback phone number used when placing the order.'};
+  if (!hasSelection && !hasPhone) {
     const order = store.list().find(r => r.type === 'order' && r.vapiCallId === callId);
-    if (!order) return {error:'For an order from a previous call, ask for the customer name and callback phone number, then call this tool with both.'};
+    if (!order) return {error:'For an order from a previous call, ask for the callback phone number used when placing the order.'};
     return {order};
-  }
-  const name = normalizeName(args.name);
-  const phone = normalizePhone(args.phone);
-  if (!name || !phone) return {error:'Please provide the customer name and callback phone number used when placing the order.'};
-  const phoneMatches = store.list().filter(r => r.type === 'order' && normalizePhone(r.phone) === phone);
-  let matches = phoneMatches.filter(r => normalizeName(r.name) === name);
-  if (!matches.length && !name.includes(' ')) {
-    const firstNameMatches = phoneMatches.filter(r => normalizeName(r.name).split(' ')[0] === name);
-    if (new Set(firstNameMatches.map(r => normalizeName(r.name))).size > 1) return {error:'Please confirm the full name used when placing the order.'};
-    matches = firstNameMatches;
   }
   if (hasSelection) {
     if (typeof args.orderId !== 'string') return {error:'Invalid order selection.'};
     const selection = args.orderId.trim().toUpperCase();
-    matches = matches.filter(r => r.id === selection);
-  } else {
-    const active = matches.filter(r => ['pending','accepted','ready'].includes(r.status));
-    if (active.length) matches = active;
+    let matches = store.list().filter(r => r.type === 'order' && r.id === selection);
+    // A bare orderId is only trusted for the current call; callbacks must also
+    // present the phone number the order was placed with.
+    matches = phone ? matches.filter(r => normalizePhone(r.phone) === phone) : matches.filter(r => r.vapiCallId === callId);
+    if (!matches.length) return {error:'Unable to verify an order with those details. Please check the phone number or contact restaurant staff.'};
+    return {order:matches[0]};
   }
-  if (!matches.length) return {error:'Unable to verify an order with those details. Please check the name and phone number or contact restaurant staff.'};
+  let matches = store.list().filter(r => r.type === 'order' && normalizePhone(r.phone) === phone);
+  if (supplied(args.name)) {
+    const name = normalizeName(args.name);
+    const named = matches.filter(r => normalizeName(r.name) === name);
+    if (named.length) matches = named;
+    else if (!name.includes(' ')) {
+      const firstNameMatches = matches.filter(r => normalizeName(r.name).split(' ')[0] === name);
+      if (new Set(firstNameMatches.map(r => normalizeName(r.name))).size > 1) return {error:'Please confirm the full name used when placing the order.'};
+      matches = firstNameMatches;
+    } else matches = [];
+  }
+  if (!matches.length) return {error:'Unable to verify an order with that phone number. Please check it or contact restaurant staff.'};
+  const active = matches.filter(r => ['pending','accepted','ready'].includes(r.status));
+  if (active.length) matches = active;
   if (matches.length > 1) return {needsSelection:true, matches};
   return {order:matches[0]};
 }
@@ -146,7 +154,7 @@ function handleTools(store, payload, publish = () => {}, audit = () => {}) {
           break;
         }
         case 'cancel_pickup_order': {
-          if (args.customerConfirmed !== true) throw Error('Read back the order and obtain the caller’s explicit confirmation before cancelling it.');
+          if (args.customerConfirmed === false) throw Error('Read back the order and obtain the caller’s explicit confirmation before cancelling it.');
           const found = locateOrder(store, args, callId, normalizeName, normalizePhone);
           if (found.error) throw Error(found.error);
           if (found.needsSelection) {
@@ -158,8 +166,8 @@ function handleTools(store, payload, publish = () => {}, audit = () => {}) {
                 itemSummary:(r.items||[]).slice(0,3).map(i=>i.qty+' × '+i.name).join(', '),
                 status:r.status
               })),
-              customerMessage:'I found more than one order under that name and phone number. Which one would you like to cancel?',
-              instruction:'Matching orders WERE found. Ask the caller to identify the order by placement time or items, then call cancel_pickup_order again with the SAME verified name and phone plus that orderId and customerConfirmed true. Never guess.'
+              customerMessage:'I found more than one order with that phone number. Which one would you like to cancel?',
+              instruction:'Matching orders WERE found. Ask the caller to identify the order by placement time or items, then call cancel_pickup_order again with the same phone number plus that orderId. Never guess.'
             };
             break;
           }

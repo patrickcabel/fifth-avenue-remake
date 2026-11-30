@@ -108,36 +108,20 @@
     "async": false,
     "function": {
       "name": "cancel_reservation",
-      "description": "Cancel a pending or confirmed reservation after the caller explicitly confirms. Look the reservation up first with get_reservation_status. Cannot cancel arrived, no-show or declined reservations.",
+      "description": "Cancel a pending or confirmed reservation. Identify it first with get_reservation_status. Cannot cancel arrived, no-show or declined reservations.",
       "parameters": {
         "type": "object",
         "properties": {
-          "name": {
-            "type": "string",
-            "description": "Reservation name used when booking."
-          },
           "phone": {
             "type": "string",
-            "description": "Original callback phone number. Required with name."
+            "description": "Callback phone number used when booking."
           },
           "reservationId": {
             "type": "string",
-            "description": "Optional selection from returned candidates. Always include the verified name and phone with it."
-          },
-          "reason": {
-            "type": "string",
-            "description": "Short reason the caller gave, if any."
-          },
-          "customerConfirmed": {
-            "type": "boolean",
-            "description": "True only after the caller explicitly confirms they want to cancel."
+            "description": "Reservation reference from the original request."
           }
         },
-        "required": [
-          "name",
-          "phone",
-          "customerConfirmed"
-        ],
+        "required": [],
         "additionalProperties": false
       }
     },
@@ -285,36 +269,20 @@
     "async": false,
     "function": {
       "name": "cancel_pickup_order",
-      "description": "Cancel a pending or accepted pickup order after the caller explicitly confirms. Look the order up first with get_current_order_status. Ready, completed or declined orders cannot be cancelled by phone.",
+      "description": "Cancel a pending or accepted pickup order. Identify it first with get_current_order_status. Ready, completed or declined orders cannot be cancelled by phone.",
       "parameters": {
         "type": "object",
         "properties": {
-          "name": {
-            "type": "string",
-            "description": "Customer name used when placing the order."
-          },
           "phone": {
             "type": "string",
-            "description": "Original callback phone number. Required with name."
+            "description": "Callback phone number used when placing the order."
           },
           "orderId": {
             "type": "string",
-            "description": "Optional selection from returned candidates. Always include the verified name and phone with it."
-          },
-          "reason": {
-            "type": "string",
-            "description": "Short reason the caller gave, if any."
-          },
-          "customerConfirmed": {
-            "type": "boolean",
-            "description": "True only after the caller explicitly confirms they want to cancel."
+            "description": "Order reference from the original order."
           }
         },
-        "required": [
-          "name",
-          "phone",
-          "customerConfirmed"
-        ],
+        "required": [],
         "additionalProperties": false
       }
     },

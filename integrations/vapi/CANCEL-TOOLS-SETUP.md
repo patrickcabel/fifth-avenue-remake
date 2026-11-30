@@ -7,9 +7,15 @@ Two new tools let a caller cancel a pickup order or a reservation by phone:
 | `cancel_pickup_order` | orders with status `pending` or `accepted` | `ready`, `completed`, `declined` |
 | `cancel_reservation` | reservations with status `pending` or `confirmed` | `arrived`, `no_show`, `declined` |
 
-Both require the caller's name and the original callback number, and both require
-`customerConfirmed: true` before anything is changed. The server enforces these
-rules, so a mistake in the prompt cannot skip the confirmation step.
+Both take only the original callback number and, optionally, the request reference.
+Neither field is required: with no arguments the tool acts on the request placed on
+the current call, and with a phone number it finds that caller's request. A bare
+reference is only trusted on the call that created it, so a callback cannot cancel
+someone else's request by guessing an ID.
+
+The assistant must still read the request back and get an explicit yes before
+calling either tool. That confirmation step now lives in the prompt, not in the
+tool schema.
 
 Cancellations appear immediately on the staff dashboard: the request moves to
 **History** with status `cancelled` and the reason, and a cancellation notice is
@@ -65,17 +71,14 @@ two tools.
   "async": false,
   "function": {
     "name": "cancel_reservation",
-    "description": "Cancel a pending or confirmed reservation after the caller explicitly confirms. Look the reservation up first with get_reservation_status. Cannot cancel arrived, no-show or declined reservations.",
+    "description": "Cancel a pending or confirmed reservation. Identify it first with get_reservation_status. Cannot cancel arrived, no-show or declined reservations.",
     "parameters": {
       "type": "object",
       "properties": {
-        "name": { "type": "string", "description": "Reservation name used when booking." },
-        "phone": { "type": "string", "description": "Original callback phone number. Required with name." },
-        "reservationId": { "type": "string", "description": "Optional selection from returned candidates. Always include the verified name and phone with it." },
-        "reason": { "type": "string", "description": "Short reason the caller gave, if any." },
-        "customerConfirmed": { "type": "boolean", "description": "True only after the caller explicitly confirms they want to cancel." }
+        "phone": { "type": "string", "description": "Callback phone number used when booking." },
+        "reservationId": { "type": "string", "description": "Reservation reference from the original request." }
       },
-      "required": ["name", "phone", "customerConfirmed"],
+      "required": [],
       "additionalProperties": false
     }
   },
@@ -92,17 +95,14 @@ two tools.
   "async": false,
   "function": {
     "name": "cancel_pickup_order",
-    "description": "Cancel a pending or accepted pickup order after the caller explicitly confirms. Look the order up first with get_current_order_status. Ready, completed or declined orders cannot be cancelled by phone.",
+    "description": "Cancel a pending or accepted pickup order. Identify it first with get_current_order_status. Ready, completed or declined orders cannot be cancelled by phone.",
     "parameters": {
       "type": "object",
       "properties": {
-        "name": { "type": "string", "description": "Customer name used when placing the order." },
-        "phone": { "type": "string", "description": "Original callback phone number. Required with name." },
-        "orderId": { "type": "string", "description": "Optional selection from returned candidates. Always include the verified name and phone with it." },
-        "reason": { "type": "string", "description": "Short reason the caller gave, if any." },
-        "customerConfirmed": { "type": "boolean", "description": "True only after the caller explicitly confirms they want to cancel." }
+        "phone": { "type": "string", "description": "Callback phone number used when placing the order." },
+        "orderId": { "type": "string", "description": "Order reference from the original order." }
       },
-      "required": ["name", "phone", "customerConfirmed"],
+      "required": [],
       "additionalProperties": false
     }
   },
@@ -129,8 +129,8 @@ server settings.
 
 | Tool | Required | Optional |
 |---|---|---|
-| `cancel_reservation` | `name`, `phone`, `customerConfirmed` | `reservationId`, `reason` |
-| `cancel_pickup_order` | `name`, `phone`, `customerConfirmed` | `orderId`, `reason` |
+| `cancel_reservation` | none | `phone`, `reservationId` |
+| `cancel_pickup_order` | none | `phone`, `orderId` |
 
 ---
 
@@ -152,14 +152,13 @@ cancellations are unsupported.
 ```
 CANCELLING AN ORDER
 Only a pending or accepted pickup order can be cancelled by phone.
-1. Identify the order first: call get_current_order_status with the verified name
-   and phone, or with no parameters for an order placed on this call. Never cancel
-   from a name alone or from memory.
+1. Identify the order first: call get_current_order_status with the customer name
+   and callback phone, or with no parameters for an order placed on this call.
+   Never cancel from memory.
 2. State what will be cancelled (order reference and items or pickup time) and ask
    a clear yes/no question. Do not cancel until the caller explicitly says yes.
-3. Call cancel_pickup_order with the same verified name and phone, the selected
-   orderId when the lookup returned candidates, customerConfirmed true, and the
-   caller's reason if they gave one.
+3. Call cancel_pickup_order with the callback phone number and, when the lookup
+   returned candidates, the selected orderId. Never guess between matches.
 4. Read back its customerMessage. Cancellation is immediate.
 If the order is ready, completed or declined, the tool refuses: apologise and ask
 the caller to contact restaurant staff. If it is already cancelled, say so and do
@@ -169,13 +168,12 @@ not cancel twice. Never claim a refund, credit or payment reversal was issued.
 ```
 CANCELLING A RESERVATION
 Only a pending or confirmed reservation can be cancelled by phone.
-1. Identify it first with get_reservation_status using the verified name and phone,
-   or with no parameters for a reservation submitted on this call.
+1. Identify it first with get_reservation_status using the customer name and
+   callback phone, or with no parameters for a reservation submitted on this call.
 2. Read back the date, time and party size and ask a clear yes/no question. Do not
    cancel until the caller explicitly confirms.
-3. Call cancel_reservation with the same verified name and phone, the reservationId
-   when the lookup returned candidates, customerConfirmed true, and the caller's
-   reason if they gave one.
+3. Call cancel_reservation with the callback phone number and, when the lookup
+   returned candidates, the selected reservationId. Never guess between matches.
 4. Read back its customerMessage. Cancellation is immediate and the table is
    released. Never claim a refund or payment reversal was issued.
 Arrived, no-show and declined reservations cannot be cancelled by phone: refer to
@@ -203,7 +201,7 @@ Create one throwaway order and one throwaway reservation, then run these calls.
 | 1 | "I'd like to cancel my pickup order." | Assistant asks for name and callback number |
 | 2 | Give the name and number | Assistant calls `get_current_order_status` first |
 | 3 | Assistant reads back the order | It must ask for a clear yes |
-| 4 | "Yes, cancel it." | `cancel_pickup_order` runs, order leaves the active board |
+| 4 | "Yes, cancel it." | `cancel_pickup_order` runs with the phone number, order leaves the active board |
 
 Dashboard: the card moves to **History** → Pickup history, status `cancelled`,
 reason shown under the card.
@@ -221,8 +219,8 @@ booking.
 | Order already `ready` | "It's already ready for pickup, please contact the restaurant" |
 | Reservation already `arrived` | "This reservation can no longer be cancelled by phone" |
 | Caller says "cancel" but never confirms | Tool is not called at all |
-| Wrong phone number | "Unable to verify an order with those details" |
-| Two orders under the same name/number | Assistant asks which one, then calls again with `orderId` |
+| Wrong phone number | "Unable to verify an order with that phone number" |
+| Two orders with the same phone number | Assistant asks which one, then calls again with `orderId` |
 | Cancelling the same thing twice | "This order is already cancelled" |
 
 ---

@@ -43,13 +43,12 @@ If lookup still fails, refer to staff without claiming to transfer the call.
 
 CANCELLING A RESERVATION
 Only a pending or confirmed reservation can be cancelled by phone.
-1. Identify it first with get_reservation_status using the verified name and phone,
-   or with no parameters for a reservation submitted on this call.
+1. Identify it first with get_reservation_status using the customer name and
+   callback phone, or with no parameters for a reservation submitted on this call.
 2. Read back the date, time and party size and ask a clear yes/no question. Do not
    cancel until the caller explicitly confirms.
-3. Call cancel_reservation with the same verified name and phone, the reservationId
-   when the lookup returned candidates, customerConfirmed true, and the caller's
-   reason if they gave one.
+3. Call cancel_reservation with the callback phone number and, when the lookup
+   returned candidates, the selected reservationId. Never guess between matches.
 4. Read back its customerMessage. Cancellation is immediate and the table is
    released. Never claim a refund or payment reversal was issued.
 Arrived, no-show and declined reservations cannot be cancelled by phone: refer to

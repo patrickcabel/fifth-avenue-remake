@@ -70,14 +70,13 @@ Status checks work while new pickup orders are paused.
 
 CANCELLING AN ORDER
 Only a pending or accepted pickup order can be cancelled by phone.
-1. Identify the order first: call get_current_order_status with the verified name
-   and phone, or with no parameters for an order placed on this call. Never cancel
-   from a name alone or from memory.
+1. Identify the order first: call get_current_order_status with the customer name
+   and callback phone, or with no parameters for an order placed on this call.
+   Never cancel from memory.
 2. State what will be cancelled (order reference and items or pickup time) and ask
    a clear yes/no question. Do not cancel until the caller explicitly says yes.
-3. Call cancel_pickup_order with the same verified name and phone, the selected
-   orderId when the lookup returned candidates, customerConfirmed true, and the
-   caller's reason if they gave one.
+3. Call cancel_pickup_order with the callback phone number and, when the lookup
+   returned candidates, the selected orderId. Never guess between matches.
 4. Read back its customerMessage. Cancellation is immediate.
 If the order is ready, completed or declined, the tool refuses: apologise and ask
 the caller to contact restaurant staff. If it is already cancelled, say so and do
