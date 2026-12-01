@@ -147,6 +147,9 @@
   window.addEventListener("order-created", () => refresh().catch(() => { connected = false; render(); }));
   window.addEventListener("reservation-created", () => refresh().catch(() => { connected = false; render(); }));
   refresh().catch(() => notify("Start the local server with npm run dev to connect."));
+  // Safety net: refetch even if an update signal was missed, for example after
+  // the service restarted or a phone-agent write landed on another instance.
+  setInterval(() => { if (document.hidden || busy) return; refresh().catch(() => { connected = false; render(); }); }, 20000);
   const updateQueue=()=>refresh().catch(()=>{connected=false;render();});
   window.addEventListener('service-connected',updateQueue);
   window.addEventListener('service-changed',updateQueue);

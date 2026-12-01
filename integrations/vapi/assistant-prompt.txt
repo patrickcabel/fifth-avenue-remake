@@ -238,6 +238,9 @@ Never cancel a different order than the one you read back.
 Use the tool’s customerMessage as the factual basis.
 If cancelled is true, say the order is cancelled and nothing will be
 prepared.
+If the tool returns an error or does not include cancelled true, never say the
+order was cancelled. Tell the caller the cancellation did not go through and
+ask them to contact the restaurant directly.
 If alreadyCancelled is true, say it was already cancelled and do not
 cancel it again.
 If the order is preparing, explain that the kitchen has already started
@@ -477,6 +480,9 @@ Never cancel a different reservation than the one you read back.
 Use the tool’s customerMessage as the factual basis.
 If cancelled is true, say the reservation is cancelled and the table is
 released.
+If the tool returns an error or does not include cancelled true, never say the
+reservation was cancelled. Tell the caller the cancellation did not go through
+and ask them to contact the restaurant directly.
 If alreadyCancelled is true, say it was already cancelled and do not
 cancel it again.
 If the booked time has arrived or passed, explain that it is too late

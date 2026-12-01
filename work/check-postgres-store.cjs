@@ -83,7 +83,9 @@ async function main() {
     assert.equal(fake.inserted.requests.params.length, COLUMNS);
     assert.ok(fake.inserted.requests.params.includes(order.id));
     assert.ok(!fake.inserted.requests.sql.includes("''"), 'writes must not interpolate empty strings for NULL');
-    assert.match(fake.inserted.requests.sql, /^INSERT INTO fifth_requests \(id, type, name, .*confirmation_number, preparing_at\) VALUES \(\$1, \$2, .*\$38\)$/, 'request insert must bind every column');
+    assert.match(fake.inserted.requests.sql, /^INSERT INTO fifth_requests \(id, type, name, .*confirmation_number, preparing_at\) VALUES \(\$1, \$2, .*\$38\) ON CONFLICT \(id\) DO UPDATE SET /, 'request insert must bind every column and upsert by id');
+    assert.ok(fake.inserted.requests.sql.includes('WHERE fifth_requests.revision <= EXCLUDED.revision'), 'an older revision must never overwrite a newer one');
+    assert.ok(!/DELETE FROM fifth_requests\b/i.test(fake.inserted.requests.sql), 'a single write must not replace the whole table');
     assert.ok(!fake.inserted.requests.params.includes(undefined), 'bound parameters must never be undefined');
     assert.equal(JSON.parse(fake.inserted.requests.params[30])[0].menuId, 'sushi-rolls-1', 'items must be stored as JSON');
     assert.match(fake.inserted.requests.params[36], /^\d{6}$/, 'the confirmation number must be persisted');

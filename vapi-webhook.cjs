@@ -287,6 +287,26 @@ function handleTools(store, payload, publish = () => {}, audit = () => {}) {
   })};
 }
 
+// One line per phone-agent call so the hosting logs show whether a
+// cancellation actually reached the service and what it returned.
+function toolOutcome(name, item) {
+  const label = name || 'unknown-tool';
+  if (item && item.error) return label + ' -> ERROR: ' + String(item.error).slice(0, 200);
+  let detail = 'ok';
+  try {
+    const parsed = typeof item.result === 'string' ? JSON.parse(item.result) : item.result;
+    if (parsed && typeof parsed === 'object') {
+      const reference = parsed.orderId || parsed.reservationId || '';
+      if (parsed.cancelled === true) detail = 'CANCELLED ' + reference;
+      else if (parsed.alreadyCancelled) detail = 'already cancelled ' + reference;
+      else if (parsed.needsSelection) detail = 'needs selection';
+      else if (parsed.status) detail = 'status ' + parsed.status + (reference ? ' ' + reference : '');
+      else if (reference) detail = reference;
+    }
+  } catch {}
+  return label + ' -> ' + detail.trim();
+}
+
 function createWebhookServer(store, publish, secret) {
   return http.createServer(async (req,res) => {
     const json=(status,body)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(body));};
@@ -304,11 +324,16 @@ function createWebhookServer(store, publish, secret) {
       let payload;
       try { payload=JSON.parse(body); } catch { return json(400,{error:'Invalid JSON.'}); }
       await store.ready();
+      const before=typeof store.snapshot==='function'?store.snapshot():null;
       const result=handleTools(store,payload,publish,entry=>console.log('[order-lookup]',JSON.stringify(entry)));
       try {
         await store.flush();
       } catch (error) {
         console.error('Vapi tool save failed: ' + error.message);
+        // The caller was told nothing yet, so put memory back to the state the
+        // database still holds. Otherwise the dashboard shows a cancellation
+        // that a restart silently undoes.
+        if(before!==null&&typeof store.restore==='function'){store.restore(before);publish();}
         const names=new Map((payload?.message?.toolCallList || []).map(tool=>[tool.id,tool.function?.name]));
         const mutating=new Set(['submit_reservation_request','submit_pickup_order','cancel_reservation','cancel_pickup_order']);
         for (const item of result.results) {
@@ -317,6 +342,10 @@ function createWebhookServer(store, publish, secret) {
             item.error='Unable to save the request right now. Ask the caller to contact the restaurant directly.';
           }
         }
+      }
+      const names=new Map((payload?.message?.toolCallList || []).map(tool=>[tool.id,tool.function?.name]));
+      for (const item of result.results) {
+        console.log('[vapi-tool] '+toolOutcome(names.get(item.toolCallId),item));
       }
       return json(200,result);
     } catch { return json(400,{error:'Invalid tool message.'}); }

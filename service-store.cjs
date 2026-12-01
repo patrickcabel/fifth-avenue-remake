@@ -163,6 +163,11 @@ class ServiceStore {
   }
 
   list() { return structuredClone(this.records); }
+  // Used around a phone-agent call: if the durable write fails, memory is put
+  // back the way it was so the dashboard and the database never disagree about
+  // whether an order was cancelled.
+  snapshot() { return structuredClone(this.records); }
+  restore(records) { this.records = structuredClone(records); }
   confirmationNumbers(records=this.records) {
     return new Set(records.filter(r=>r.type==='order'&&typeof r.confirmationNumber==='string').map(r=>r.confirmationNumber));
   }
@@ -208,9 +213,11 @@ class ServiceStore {
   }
   async persist(records) {
     await database.withTransaction(this.pool, async (client) => {
-      await client.query('DELETE FROM fifth_request_events');
-      await client.query('DELETE FROM fifth_requests');
       if (records.length) {
+        const ids = records.map(r => r.id);
+        // Events are derived from the records, so replace just these requests'
+        // events instead of wiping the whole table.
+        await client.query('DELETE FROM fifth_request_events WHERE request_id = ANY($1::text[])', [ids]);
         const values = [];
         const tuples = records.map(r => {
           const row = requestRow(r);
@@ -218,7 +225,17 @@ class ServiceStore {
           values.push(...row);
           return '(' + row.map((_, i) => '$' + (base + 1 + i)).join(', ') + ')';
         });
-        await client.query('INSERT INTO fifth_requests (' + COLUMNS.join(', ') + ') VALUES ' + tuples.join(', '), values);
+        const assignments = COLUMNS.filter(column => column !== 'id').map(column => column + ' = EXCLUDED.' + column).join(', ');
+        // Upsert one row per request instead of replacing the whole table, and
+        // never let an older revision overwrite a newer one. A stale process
+        // (for example during a deploy overlap) can then no longer resurrect an
+        // order that another process already cancelled.
+        await client.query(
+          'INSERT INTO fifth_requests (' + COLUMNS.join(', ') + ') VALUES ' + tuples.join(', ') +
+          ' ON CONFLICT (id) DO UPDATE SET ' + assignments +
+          ' WHERE fifth_requests.revision <= EXCLUDED.revision',
+          values
+        );
         const eventValues = [];
         const eventTuples = [];
         for (const r of records) {
