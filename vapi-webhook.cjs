@@ -29,15 +29,17 @@ function locateOrder(store, args, callId, normalizeName, normalizePhone) {
   const hasConfirmation = supplied(args.confirmationNumber);
   const hasPhone = supplied(args.phone);
   const phone = hasPhone ? normalizePhone(args.phone) : null;
-  const confirmation = hasConfirmation ? String(args.confirmationNumber).trim() : '';
+  // Accept the confirmation number however the caller says it: "587030",
+  // "587 030", "587-030" or a JSON number all mean the same six digits.
+  const confirmation = hasConfirmation ? String(args.confirmationNumber).replace(/\D/g, '') : '';
   if (hasPhone && !phone) return {error:'Please provide a valid callback phone number used when placing the order.'};
   if (hasConfirmation && !/^\d{6}$/.test(confirmation)) return {error:'Please provide the six-digit order confirmation number.'};
   if (hasConfirmation) {
     const matches = store.list().filter(r => r.type === 'order' && r.confirmationNumber === confirmation);
-    if (!matches.length) return {error:'Unable to verify an order with that confirmation number. Please check it or contact restaurant staff.'};
+    if (!matches.length) return {error:'No order matches that confirmation number. Ask the caller to check the six digits, or retry with just the callback phone number used when placing the order.'};
     const order = matches.find(r => phone ? normalizePhone(r.phone) === phone : r.vapiCallId === callId);
     if (!order) return {error: phone
-      ? 'Unable to verify an order with those details. Please check the confirmation number and phone number.'
+      ? 'That confirmation number does not match that phone number. Check both, or retry with just the callback phone number used when placing the order.'
       : 'For an order from a previous call, ask for the callback phone number used when placing the order, then try again with the confirmation number and phone.'};
     return {order};
   }
