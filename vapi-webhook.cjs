@@ -281,16 +281,45 @@ function handleTools(store, payload, publish = () => {}, audit = () => {}) {
         default: throw Error('Unsupported tool. This agent cannot change restaurant decisions.');
       }
       if(tool.function?.name === 'get_current_order_status') audit(diagnostic);
-      return {toolCallId:tool.id, result:JSON.stringify(result)};
+      const success={toolCallId:tool.id, result:JSON.stringify(result)};
+      rememberToolCall(tool.function?.name, success);
+      return success;
     } catch (error) {
       if(tool.function?.name === 'get_current_order_status') audit({...diagnostic,outcome:'lookup_error',reason:error.code || error.message});
-      return {toolCallId:tool.id, error:(['ENOENT','EACCES','EPERM','ENOSPC'].includes(error.code) ? 'Unable to save or load restaurant data. Ask the caller to contact staff.' : error.message).replace(/[\r\n]+/g,' ')};
+      const failure={toolCallId:tool.id, error:(['ENOENT','EACCES','EPERM','ENOSPC'].includes(error.code) ? 'Unable to save or load restaurant data. Ask the caller to contact staff.' : error.message).replace(/[\r\n]+/g,' ')};
+      rememberToolCall(tool.function?.name, failure);
+      return failure;
     }
   })};
 }
 
 // One line per phone-agent call so the hosting logs show whether a
-// cancellation actually reached the service and what it returned.
+// cancellation actually reached the service and what it returned. The same
+// entries back GET /api/phone-agent so staff can see it without the logs.
+const recentCalls = [];
+function rememberToolCall(name, item) {
+  const entry = { at: Date.now(), tool: name || 'unknown-tool' };
+  if (item && item.error) {
+    entry.outcome = 'error';
+    entry.error = String(item.error).slice(0, 200);
+  } else {
+    try {
+      const parsed = typeof item.result === 'string' ? JSON.parse(item.result) : item.result;
+      if (parsed && typeof parsed === 'object') {
+        entry.reference = parsed.orderId || parsed.reservationId || null;
+        entry.status = parsed.status || null;
+        entry.outcome = parsed.cancelled === true ? 'cancelled'
+          : parsed.alreadyCancelled ? 'already_cancelled'
+          : parsed.needsSelection ? 'needs_selection' : 'ok';
+      }
+    } catch {}
+    if (!entry.outcome) entry.outcome = 'ok';
+  }
+  recentCalls.push(entry);
+  if (recentCalls.length > 50) recentCalls.shift();
+}
+function recentToolCalls() { return recentCalls.slice().reverse(); }
+
 function toolOutcome(name, item) {
   const label = name || 'unknown-tool';
   if (item && item.error) return label + ' -> ERROR: ' + String(item.error).slice(0, 200);
@@ -353,4 +382,4 @@ function createWebhookServer(store, publish, secret) {
     } catch { return json(400,{error:'Invalid tool message.'}); }
   });
 }
-module.exports={authorized,handleTools,createWebhookServer,summarizeOrder,normalizePhone};
+module.exports={authorized,handleTools,createWebhookServer,summarizeOrder,normalizePhone,recentToolCalls};

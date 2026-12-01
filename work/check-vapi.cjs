@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'), fs=require('node:fs'),path=require('node:path');
 const {ServiceStore}=require('../service-store.cjs');
-const {handleTools,authorized,createWebhookServer,summarizeOrder,normalizePhone}=require('../vapi-webhook.cjs');
+const {handleTools,authorized,createWebhookServer,summarizeOrder,normalizePhone,recentToolCalls}=require('../vapi-webhook.cjs');
 const dir=fs.mkdtempSync(path.join(__dirname,'store-test-vapi-'));
 async function run() {
   const store=new ServiceStore(path.join(dir,'requests.json'));
@@ -65,6 +65,9 @@ async function run() {
   const cancelledAgain=JSON.parse(invoke('cancel_pickup_order',{phone:'555-0199'},'cancel-callback').result);
   assert.equal(cancelledAgain.alreadyCancelled,true);
   assert.match(cancelledAgain.customerMessage,/already cancelled/);
+  const recent=recentToolCalls();
+  assert.ok(recent.some(entry=>entry.tool==='cancel_pickup_order'&&entry.outcome==='cancelled'),'a successful cancellation must be visible to staff');
+  assert.ok(recent.some(entry=>entry.tool==='cancel_pickup_order'&&entry.outcome==='error'),'a refused cancellation must be visible to staff');
   const winterTime=Date.parse('2025-01-01T20:25:00Z');
   const winter=summarizeOrder({status:'accepted',readyAt:winterTime,minutes:25},winterTime-10*60000);
   assert.match(winter.pickupTimeLocal,/1:25/);
