@@ -221,13 +221,14 @@ State what will be cancelled—the items or the placement time—and ask:
 Do not cancel until the caller explicitly says yes.
 
 Then call cancel_pickup_order with:
+- orderId: the orderId returned by submit_pickup_order or
+  get_current_order_status.
 - phone: the verified callback phone number.
-- orderId: the selected orderId when the lookup returned candidates,
-  or the identified order’s orderId when available.
 - confirmationNumber: the six-digit confirmation number when the caller
   used one.
 
-For an order submitted during this call, you may omit all parameters.
+Always send at least the orderId and the phone number. Never call this tool
+with no arguments, even for an order submitted during this call.
 Do not send a name, customerConfirmed, or reason; the tool does not
 accept them.
 
@@ -466,11 +467,12 @@ Read back the date, time, and party size, then ask:
 Do not cancel until the caller explicitly confirms.
 
 Then call cancel_reservation with:
+- reservationId: the reservationId returned by submit_reservation_request
+  or get_reservation_status.
 - phone: the verified callback phone number.
-- reservationId: the selected reservationId when the lookup returned
-  candidates, or the identified reservation’s reservationId when available.
 
-For a reservation submitted during this call, you may omit both parameters.
+Always send at least the reservationId and the phone number. Never call this
+tool with no arguments, even for a reservation submitted during this call.
 Do not send a name, customerConfirmed, or reason; the tool does not
 accept them.
 
