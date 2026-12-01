@@ -816,6 +816,13 @@ a {
   background: linear-gradient(135deg, rgba(201, 168, 106, 0.09), rgba(182, 90, 69, 0.05));
 }
 
+.callout-note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+
 .site-footer {
   background: #090807;
   border-top: 1px solid var(--gold-line);
@@ -969,6 +976,10 @@ a {
 
 .info-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.info-grid.two-up {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .info-card h3 {
@@ -1381,6 +1392,27 @@ a {
   border-bottom: 1px solid var(--gold-line);
 }
 
+.contact-card p.parking-note {
+  margin-top: 14px;
+  color: var(--gold-soft);
+  font-size: 0.84rem;
+  line-height: 1.6;
+  letter-spacing: 0.01em;
+}
+
+.page-hero p a,
+.info-card p a {
+  color: var(--gold-soft);
+  border-bottom: 1px solid var(--gold-line);
+  transition: color 0.25s ease, border-color 0.25s ease;
+}
+
+.page-hero p a:hover,
+.info-card p a:hover {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
 .hours-list li {
   display: flex;
   justify-content: space-between;
@@ -1557,6 +1589,7 @@ a {
   .contact-grid,
   .form-layout,
   .footer-grid,
+  .info-grid.two-up,
   .info-grid,
   .gallery-grid,
   .faq-grid,
