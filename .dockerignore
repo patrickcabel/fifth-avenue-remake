@@ -1,6 +1,7 @@
 .git
 node_modules
 outputs
+dist
 work/data
 work/*.log
 work/store-test-*

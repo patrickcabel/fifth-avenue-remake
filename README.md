@@ -2,6 +2,9 @@
 
 Restaurant website plus a local pickup/reservation service desk.
 
+The public marketing site and the staff dashboard are separate deployments. See
+[STATIC-SITE.md](STATIC-SITE.md) for the split, Render setup, and local preview.
+
 ## Try the dashboard
 
 For Docker Desktop, stop npm run dev if port 3000 is in use, then run:

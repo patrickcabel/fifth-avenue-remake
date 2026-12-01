@@ -12,6 +12,7 @@ if (reservationForm) {
   const submitButton = reservationForm.querySelector('button[type="submit"]');
   const successPanel = document.querySelector("#reservation-success");
   const phone = "(825) 205-9668";
+  const apiBase = String(window.FIFTH_AVENUE_API || "").replace(/\/+$/, "");
 
   const calgaryToday = () =>
     new Intl.DateTimeFormat("en-CA", {
@@ -87,7 +88,7 @@ if (reservationForm) {
     const token = ++loadToken;
     slotStatus.textContent = "Checking available times…";
     try {
-      const response = await fetch(`/api/reservation-availability?date=${encodeURIComponent(date)}`, {
+      const response = await fetch(`${apiBase}/api/reservation-availability?date=${encodeURIComponent(date)}`, {
         headers: { Accept: "application/json" },
       });
       const data = await response.json();
@@ -155,7 +156,7 @@ if (reservationForm) {
     setError("");
 
     try {
-      const response = await fetch("/api/reservations", {
+      const response = await fetch(`${apiBase}/api/reservations`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({

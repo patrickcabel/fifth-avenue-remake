@@ -2,11 +2,15 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {hostingConfig}=require('../hosting-config.cjs'),{DemoAccess}=require('../demo-access.cjs');
 assert.throws(()=>hostingConfig({RENDER:'true'}),/required/);
 assert.throws(()=>hostingConfig({PUBLIC_ORIGIN:'http://example.com'}),/HTTPS/);
+assert.throws(()=>hostingConfig({RENDER:'true',PUBLIC_ORIGIN:'https://demo.example.com',STATIC_ORIGIN:'http://site.example.com'}),/HTTPS/);
+const staticConfig=hostingConfig({PUBLIC_ORIGIN:'https://demo.example.com',STATIC_ORIGIN:'https://site.example.com'});
+assert.equal(staticConfig.staticOrigin,'https://site.example.com');
+assert.ok(staticConfig.allowedOrigins.has('https://site.example.com'),'the public site origin may call the API');
 const gate=new DemoAccess('fictional-test-password');
 assert.equal(gate.valid(''),false);assert.ok(gate.valid(gate.unlock('fictional-test-password','test')));
 const dir=fs.mkdtempSync(path.join(__dirname,'store-test-hosting-'));
 const child=spawn(process.execPath,[path.join(__dirname,'preview.cjs')],{env:{...process.env,PORT:'31987',BIND_HOST:'127.0.0.1',PUBLIC_ORIGIN:'https://demo.example.com',DEMO_MODE:'true',DEMO_PASSWORD:'fictional-test-password',DEMO_MANAGER_CODE:'0123',DEMO_MANAGER_PIN:'045',VAPI_WEBHOOK_SECRET:'fictional-webhook-test-token-long-enough-12345',DATA_FILE:path.join(dir,'requests.json'),BACKUP_DIR:path.join(dir,'backups')},stdio:'ignore'});
-function request(url,options={},port=31987,host='demo.example.com'){return new Promise((resolve,reject)=>{const r=http.request({hostname:'127.0.0.1',port:port,path:url,method:options.body?'POST':'GET',headers:{host:host,...options.headers}},res=>{let body='';res.on('data',x=>body+=x);res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));});r.on('error',reject);r.end(options.body);});}
+function request(url,options={},port=31987,host='demo.example.com'){return new Promise((resolve,reject)=>{const r=http.request({hostname:'127.0.0.1',port:port,path:url,method:options.method || (options.body?'POST':'GET'),headers:{host:host,...options.headers}},res=>{let body='';res.on('data',x=>body+=x);res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));});r.on('error',reject);r.end(options.body);});}
 (async()=>{try{
   let ready=false;for(let n=0;n<50;n++){try{if((await request('/api/health',{},31987,'demo.example.com')).status===200){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,100));}assert.ok(ready,'hosted server starts');
   assert.equal((await request('/dashboard.html',{},31987,'demo.example.com')).headers.location,'/demo-access.html');
@@ -19,7 +23,7 @@ function request(url,options={},port=31987,host='demo.example.com'){return new P
   const both=cookie+'; '+login.headers['set-cookie'][0].split(';')[0];assert.equal((await request('/api/requests',{headers:{cookie:both}},31987,'demo.example.com')).status,200);
   assert.equal((await request('/api/pickup-status',{body:'{}',headers:{cookie:both,origin:'https://evil.example.com','content-type':'application/json'}},31987,'demo.example.com')).status,403);
   const liveDir=fs.mkdtempSync(path.join(__dirname,'store-test-live-'));
-  const liveEnv={...process.env,PORT:'31988',BIND_HOST:'127.0.0.1',PUBLIC_ORIGIN:'https://fifthavenue-demo.onrender.com',DEMO_MODE:'false',DEMO_MANAGER_CODE:'0123',DEMO_MANAGER_PIN:'045',VAPI_WEBHOOK_SECRET:'fictional-webhook-test-token-long-enough-12345',DATA_FILE:path.join(liveDir,'requests.json'),BACKUP_DIR:path.join(liveDir,'backups')};
+  const liveEnv={...process.env,PORT:'31988',BIND_HOST:'127.0.0.1',PUBLIC_ORIGIN:'https://fifthavenue-demo.onrender.com',STATIC_ORIGIN:'https://fifthavenue-site.onrender.com',DEMO_MODE:'false',DEMO_MANAGER_CODE:'0123',DEMO_MANAGER_PIN:'045',VAPI_WEBHOOK_SECRET:'fictional-webhook-test-token-long-enough-12345',DATA_FILE:path.join(liveDir,'requests.json'),BACKUP_DIR:path.join(liveDir,'backups')};
   delete liveEnv.DEMO_PASSWORD;
   const live=spawn(process.execPath,[path.join(__dirname,'preview.cjs')],{env:liveEnv,stdio:'ignore'});
   let liveReady=false;for(let n=0;n<50;n++){try{if((await request('/api/health',{},31988,'fifthavenue-demo.onrender.com')).status===200){liveReady=true;break;}}catch{}await new Promise(r=>setTimeout(r,100));}assert.ok(liveReady,'live hosted server starts');
@@ -27,6 +31,24 @@ function request(url,options={},port=31987,host='demo.example.com'){return new P
   assert.equal((await request('/api/requests',{},31988,'fifthavenue-demo.onrender.com')).status,401);
   assert.equal((await request('/dashboard.html',{},31988,'fifthavenue-demo.onrender.com')).status,302);
   assert.equal((await request('/dashboard.html',{},31988,'fifthavenue-demo.onrender.com')).headers.location,'/login.html');
+  const staticOrigin='https://fifthavenue-site.onrender.com';
+  assert.equal((await request('/',{},31988,'fifthavenue-demo.onrender.com')).status,301);
+  assert.equal((await request('/',{},31988,'fifthavenue-demo.onrender.com')).headers.location,staticOrigin+'/');
+  assert.equal((await request('/index.html',{},31988,'fifthavenue-demo.onrender.com')).headers.location,staticOrigin+'/index.html');
+  assert.equal((await request('/login.html',{},31988,'fifthavenue-demo.onrender.com')).status,200);
+  assert.match((await request('/robots.txt',{},31988,'fifthavenue-demo.onrender.com')).body,/Disallow/);
+  const preflight=await request('/api/reservations',{method:'OPTIONS',headers:{origin:staticOrigin,'access-control-request-method':'POST','access-control-request-headers':'content-type'}},31988,'fifthavenue-demo.onrender.com');
+  assert.equal(preflight.status,204);
+  assert.equal(preflight.headers['access-control-allow-origin'],staticOrigin);
+  assert.match(preflight.headers['access-control-allow-methods'],/POST/);
+  const availability=await request('/api/reservation-availability?date=2027-06-01',{headers:{origin:staticOrigin}},31988,'fifthavenue-demo.onrender.com');
+  assert.equal(availability.status,200);
+  assert.equal(availability.headers['access-control-allow-origin'],staticOrigin);
+  const created=await request('/api/reservations',{body:JSON.stringify({name:'Static Origin Test',phone:'4035550199',date:'2027-06-01',time:'18:00',guests:2,requestKey:'staticorigin_test_0001'}),headers:{origin:staticOrigin,'content-type':'application/json'}},31988,'fifthavenue-demo.onrender.com');
+  assert.equal(created.status,201);
+  assert.equal(created.headers['access-control-allow-origin'],staticOrigin);
+  const blockedOrigin=await request('/api/reservation-availability?date=2027-06-01',{headers:{origin:'https://evil.example.com'}},31988,'fifthavenue-demo.onrender.com');
+  assert.equal(blockedOrigin.headers['access-control-allow-origin'],undefined);
   live.kill();await new Promise(r=>live.once('exit',r));fs.rmSync(liveDir,{recursive:true,force:true});
-  console.log('PASS: hosted demo gate, live mode without demo gate, manager seed, secure cookies, public webhook authentication, host and origin checks');
+  console.log('PASS: hosted demo gate, live mode without demo gate, manager seed, secure cookies, public webhook authentication, host and origin checks, static site CORS, marketing redirects');
 }finally{child.kill();await new Promise(r=>child.once('exit',r));fs.rmSync(dir,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -5,6 +5,7 @@ const {DemoAccess}=require('../demo-access.cjs');
 if(hosting.publicOrigin && hosting.demoMode && !process.env.DEMO_PASSWORD)throw Error('Public demo hosting requires DEMO_MODE=true with a DEMO_PASSWORD.');
 const demo=hosting.publicOrigin&&hosting.demoMode?new DemoAccess(process.env.DEMO_PASSWORD):null;
 const root = path.resolve(__dirname, '..');
+const marketingPages = new Set(['/index.html','/menu.html','/our-chef.html','/our-story.html','/karaoke.html','/location-hours.html','/faq.html','/happy-hour.html','/reservations.html']);
 const {ServiceStore} = require('../service-store.cjs');
 const store = new ServiceStore(process.env.DATA_FILE || path.join(root, 'work', 'data', 'requests.json'), {backend: hosting.databaseUrl ? 'postgres' : 'json'});
 store.ready();
@@ -66,9 +67,22 @@ http.createServer(async (req, res) => {
     if(name.startsWith('/api/')){res.writeHead(401,{'Content-Type':'application/json'}).end(JSON.stringify({error:'Open /demo-access.html to unlock this demo.'}));return;}
     res.writeHead(302,{'Location':'/demo-access.html','Cache-Control':'no-store'}).end();return;
   }
+  const reservationApi = name === '/api/reservation-availability' || name === '/api/reservations';
+  if (reservationApi) {
+    res.setHeader('Vary', 'Origin');
+    const origin = req.headers.origin;
+    if (origin && hosting.allowedOrigins.has(origin)) res.setHeader('Access-Control-Allow-Origin', origin);
+    if (req.method === 'OPTIONS') {
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept');
+      res.setHeader('Access-Control-Max-Age', '86400');
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+  }
   if (name.startsWith('/api/')) {
-    const json = (status, body) => { res.writeHead(status, {'Content-Type':'application/json', 'Cache-Control':'no-store'}); res.end(JSON.stringify(body)); };
-    const persist = async () => { try { await store.flush(); } catch (error) { console.error('Database save failed: ' + error.message); } };
+    const json = (status, body) => { res.writeHead(status, {'Content-Type':'application/json', 'Cache-Control':'no-store'}); res.end(JSON.stringify(body)); };    const persist = async () => { try { await store.flush(); } catch (error) { console.error('Database save failed: ' + error.message); } };
     const persistAuth = async () => { try { await auth.flush(); } catch (error) { console.error('Staff account save failed: ' + error.message); } };
     // Development API: same-origin writes only, bound to loopback below.
     if (!hosting.allowedHosts.has(req.headers.host)) return json(403,{error:'Local access only.'});
@@ -177,6 +191,19 @@ http.createServer(async (req, res) => {
     clients.add(res);
     req.on('close', () => clients.delete(res));
     return;
+  }
+  if (hosting.staticOrigin) {
+    if (name === '/robots.txt') {
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end('User-agent: *\nDisallow: /\n');
+      return;
+    }
+    if (hosting.publicOrigin && (name === '/' || marketingPages.has(name))) {
+      const target = new URL(req.url, 'http://localhost');
+      res.writeHead(301, { 'Location': hosting.staticOrigin + target.pathname + target.search, 'Cache-Control': 'no-store' });
+      res.end();
+      return;
+    }
   }
   if((name==='/' || name==='/dashboard.html') && !auth.session(req.headers.cookie)){res.writeHead(302,{'Location':'/login.html','Cache-Control':'no-store'});res.end();return;}
   const file = path.resolve(root, '.' + (name === '/' ? '/dashboard.html' : name));

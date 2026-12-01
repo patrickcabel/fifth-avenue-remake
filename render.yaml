@@ -4,6 +4,7 @@ services:
     runtime: docker
     plan: free
     branch: demo/first-build-2026-10-30
+    autoDeployTrigger: 'off'
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
     envVars:
@@ -13,6 +14,8 @@ services:
         value: production
       - key: DEMO_MODE
         value: "false"
+      - key: STATIC_ORIGIN
+        value: https://fifth-avenue-site.onrender.com
       - key: DATABASE_URL
         fromDatabase:
           name: fifth_avenue_db
@@ -31,6 +34,16 @@ services:
         value: /data/requests.json
       - key: BACKUP_DIR
         value: /data/backups
+  - type: web
+    name: fifth-avenue-site
+    runtime: static
+    branch: demo/first-build-2026-10-30
+    autoDeployTrigger: 'off'
+    buildCommand: node work/build-static.cjs
+    staticPublishPath: ./dist
+    envVars:
+      - key: API_ORIGIN
+        value: https://fifth-avenue-demo.onrender.com
 databases:
   - name: fifth_avenue_db
     plan: free
