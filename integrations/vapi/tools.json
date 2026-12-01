@@ -108,7 +108,7 @@
     "async": false,
     "function": {
       "name": "cancel_reservation",
-      "description": "Cancel a pending or confirmed reservation before its booked time. Identify it first with get_reservation_status. Cannot cancel arrived, no-show or declined reservations, or one whose booked time has arrived.",
+      "description": "Cancel a pending or confirmed reservation before its booked time. Identify it first with get_reservation_status. Cannot cancel arrived, seated, completed, no-show or declined reservations, or one whose booked time has arrived.",
       "parameters": {
         "type": "object",
         "properties": {

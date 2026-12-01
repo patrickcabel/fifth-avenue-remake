@@ -5,7 +5,7 @@ Two new tools let a caller cancel a pickup order or a reservation by phone:
 | Tool | Cancels | Refuses |
 |---|---|---|
 | `cancel_pickup_order` | orders in `pending` or `accepted` | `preparing` (kitchen started), `ready`, `completed`, `declined` |
-| `cancel_reservation` | `pending` or `confirmed` reservations before their booked time | `arrived`, `no_show`, `declined`, or once the booked time has arrived |
+| `cancel_reservation` | `pending` or `confirmed` reservations before their booked time | `arrived`, `seated`, `completed`, `no_show`, `declined`, or once the booked time has arrived |
 
 Both take only the original callback number and, optionally, the request reference.
 `cancel_pickup_order` also accepts the six-digit order confirmation number. No
@@ -80,7 +80,7 @@ two tools.
   "async": false,
   "function": {
     "name": "cancel_reservation",
-    "description": "Cancel a pending or confirmed reservation before its booked time. Identify it first with get_reservation_status. Cannot cancel arrived, no-show or declined reservations, or one whose booked time has arrived.",
+    "description": "Cancel a pending or confirmed reservation before its booked time. Identify it first with get_reservation_status. Cannot cancel arrived, seated, completed, no-show or declined reservations, or one whose booked time has arrived.",
     "parameters": {
       "type": "object",
       "properties": {

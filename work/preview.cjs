@@ -148,6 +148,7 @@ http.createServer(async (req, res) => {
     if (req.method === 'GET' && name === '/api/phone-agent') return json(200,recentToolCalls());
     if(req.method==='GET' && name==='/api/backups')return json(200,backups.status());
     if(req.method==='GET' && name==='/api/reservation-rules')return json(200,store.reservationRules.get());
+    if(req.method==='GET' && name==='/api/host'){sweepNoShows();return json(200,store.hostSnapshot(new URL(req.url,'http://localhost').searchParams.get('date') || undefined));}
     if (req.method === 'GET' && name === '/api/pickup-status') return json(200,store.pickup.get());
     const statusMatch=name.match(/^\/api\/requests\/([A-Z0-9-]+)$/);
     if(req.method==='GET' && statusMatch) {
@@ -175,6 +176,12 @@ http.createServer(async (req, res) => {
       if(req.method==='PATCH' && staffMatch){const updated=auth.codes.update(staffMatch[1],input,staffSession);await persistAuth();return json(200,updated);}
       if(req.method==='POST' && name==='/api/backups'){try{const copy=backups.create();return json(201,copy);}catch{backups.lastError='Backup failed. Check folder permissions and disk space.';return json(500,{error:backups.lastError});}}
       if(req.method==='PATCH' && name==='/api/reservation-rules'){const rules=store.reservationRules.update(input);await persist();publish();return json(200,rules);}
+      if(req.method==='PATCH' && name==='/api/host/layout'){const layout=store.hostUpdateLayout(input);await persist();publish();return json(200,layout);}
+      const tableMatch=name.match(/^\/api\/host\/tables\/([A-Za-z0-9_-]+)$/);
+      if(req.method==='PATCH' && tableMatch){const table=store.hostSetTableDirty(tableMatch[1],input.dirty);await persist();publish();return json(200,table);}
+      if(req.method==='POST' && name==='/api/host/waitlist'){const entry=store.hostAddWaitlist(input,{actor:{employeeId:staffSession.employeeId || null,code:staffSession.code || null,name:staffSession.username}});await persist();publish();return json(201,entry);}
+      const waitlistMatch=name.match(/^\/api\/host\/waitlist\/([A-Z0-9-]+)$/);
+      if(req.method==='PATCH' && waitlistMatch){const entry=store.hostUpdateWaitlist(waitlistMatch[1],input,{actor:{employeeId:staffSession.employeeId || null,code:staffSession.code || null,name:staffSession.username}});await persist();publish();return json(200,entry);}
       if(req.method==='POST' && name==='/api/reservation-check')return json(200,store.reservationCheck(input));
       if(req.method==='PATCH' && name==='/api/pickup-status') {const state=store.pickup.update(input);await persist();publish();return json(200,state);}
       const menuMatch = name.match(/^\/api\/staff\/menu\/([a-z0-9-]+)$/);

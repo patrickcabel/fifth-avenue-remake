@@ -177,10 +177,21 @@ Pending and confirmed reservations can be edited, or cancelled before the booked
 Calgary time, from their cards. Confirmed bookings can be marked arrived or
 no-show; no-show is blocked before the scheduled time. Cancellation requires a
 reason. Edits retain the existing confirmation state and record before/after
-details with revision checks. Arrived, cancelled, and no-show bookings move to
-History. Arrived guests remain in the arrival graph; cancelled and no-show
-bookings are excluded. Phone status lookups report these outcomes, and callers
-can cancel before the booked time. No customer messages are sent automatically.
+details with revision checks. Arrived, seated, completed, cancelled, and no-show
+bookings move to History. Arrived and seated guests remain in the arrival graph;
+completed, cancelled, and no-show bookings are excluded. Phone status lookups
+report these outcomes, and callers can cancel before the booked time. No customer
+messages are sent automatically.
+
+The host stand is the seating workspace for today’s service. It shows a floor map
+with zones and individual tables, a reservation timeline, upcoming and arrived
+reservations, and the walk-in waitlist. Hosts select a party and one or more open
+tables (or drag a party onto a table) to seat it. Combined tables must seat the
+whole party. Seated tables show a two-hour turn timer; finishing a visit marks
+the table dirty until it is cleaned. Tables can also be marked dirty manually.
+Reservations move `confirmed → arrived → seated → completed`; walk-ins move
+`waiting → seated → completed` or `cancelled`. Seating is limited to today, and
+the placeholder floor can be replaced under Edit floor.
 
 ## Staff sign-in
 
@@ -188,26 +199,33 @@ can cancel before the booked time. No customer messages are sent automatically.
 
 Reservation settings starts with 40 tables total and 10 protected for walk-ins,
 leaving 30 bookable tables. Bookings use two-hour intervals; staff can assign
-multiple tables to a party. Capacity uses peak simultaneous confirmed/arrived
-table counts, not summed guest arrivals. Pending requests do not hold capacity.
-Confirmation and confirmed-booking edits recheck capacity and configured hours.
-Phone requests use one provisional table and require staff review of allocation.
+multiple tables to a party. Capacity uses peak simultaneous confirmed, arrived,
+and seated table counts, not summed guest arrivals; seated parties count their
+actual table combination. Pending requests do not hold capacity. Confirmation and
+confirmed-booking edits recheck capacity and configured hours. Phone requests use
+one provisional table and require staff review of allocation.
 
 Default reservation service hours are Mon–Fri 11:00–21:00 and Sat–Sun 12:00–21:00,
 matching https://www.fifthavenuesushi.ca/location-hours/ (checked October 30, 2026).
 With two-hour bookings, the latest start is 19:00. Staff can set a
 same-day window or mark a day closed. The full two-hour booking must fit inside
 the window. Existing bookings are flagged rather than cancelled when rules change.
-No overnight windows or individual table layouts are implemented.
+No overnight windows are implemented. Individual tables, seats, and zones live on
+the host stand and use a placeholder layout until the real floor plan is supplied.
 
 Confirmed reservations not marked arrived are automatically cancelled after
 15 minutes, with a saved cancellation reason and event in History. The server
 checks every 30 seconds, on dashboard reads and Vapi tools, and on startup after
 downtime. It must be running for timely cancellation; no customer message is sent.
-Staff must mark guests arrived promptly. Arrived bookings are never auto-cancelled.
-This is a planning allocation; it does not automatically check guests out.
+Staff must mark guests arrived promptly. Arrived and seated bookings are never
+auto-cancelled. The host stand records check-out explicitly when a visit is
+finished; it does not infer completion from the turn timer.
 
-Staff APIs: GET/PATCH /api/reservation-rules, POST /api/reservation-check.
+Staff APIs: GET/PATCH /api/reservation-rules, POST /api/reservation-check,
+GET /api/host, PATCH /api/host/layout, PATCH /api/host/tables/:id,
+POST/PATCH /api/host/waitlist, and the existing reservation action endpoint
+(PATCH /api/requests/:id) for `seat_reservation`, `move_reservation`, and
+`complete_reservation`.
 Vapi: check_reservation_slot (date, time, guests) returns a provisional slot check.
 Existing get_reservation_context exposes the two-hour and 15-minute policies.
 

@@ -79,11 +79,13 @@ class ReservationRules {
     const capacity=capacityConfigured?rules.totalTables-rules.walkInTables:null;
     const events=[];
     for(const r of records){
-      if(r.type!=='reservation'||!['confirmed','arrived'].includes(r.status)||r.id===candidate.id)continue;
-      const otherStart=stamp(r.date,r.time);if(otherStart===null)continue;
+      if(r.type!=='reservation'||!['confirmed','arrived','seated'].includes(r.status)||r.id===candidate.id)continue;
+      let otherStart=stamp(r.date,r.time);
+      if(r.status==='seated'&&Number.isFinite(Number(r.seatedAt))){const local=localNow(Number(r.seatedAt));otherStart=stamp(local.slice(0,10),local.slice(11,16));}
+      if(otherStart===null)continue;
       const otherEnd=otherStart+(r.durationMinutes||rules.durationMinutes)*60000;
       if(otherStart>=end||otherEnd<=start)continue;
-      const count=r.tableCount??1;
+      const count=Array.isArray(r.tableIds)&&r.tableIds.length?r.tableIds.length:(r.tableCount??1);
       events.push({at:Math.max(start,otherStart),delta:count},{at:Math.min(end,otherEnd),delta:-count});
     }
     events.sort((a,b)=>a.at-b.at||a.delta-b.delta);

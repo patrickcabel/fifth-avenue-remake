@@ -13,6 +13,8 @@ function reservationSummary(r) {
   if(r.status==='declined') customerMessage='The restaurant declined your reservation request.'+(r.reason?' Reason provided: '+r.reason:'');
   if(r.status==='cancelled') customerMessage='This reservation is cancelled.'+(r.cancellationReason?' Reason provided: '+r.cancellationReason:'');
   if(r.status==='arrived') customerMessage='The restaurant has marked the guests as arrived for this reservation.';
+  if(r.status==='seated') customerMessage='The restaurant has seated your party. Enjoy your meal.';
+  if(r.status==='completed') customerMessage='This visit is complete. Thank you for dining with Fifth Avenue Sushi.';
   if(r.status==='no_show') customerMessage='The restaurant has marked this reservation as a no-show. Please contact staff if this is incorrect.';
   return {found:true,needsSelection:false,reservationId:r.id,status:r.status,date:r.date,time:r.time,guests:r.guests,timezone:'America/Edmonton',customerMessage};
 }

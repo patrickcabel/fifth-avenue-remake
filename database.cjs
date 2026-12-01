@@ -37,7 +37,10 @@ CREATE TABLE IF NOT EXISTS fifth_requests (
   updated_at BIGINT,
   revision INTEGER NOT NULL,
   confirmation_number TEXT,
-  preparing_at BIGINT
+  preparing_at BIGINT,
+  seated_at BIGINT,
+  completed_at BIGINT,
+  table_ids JSONB
 );
 ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS reason TEXT;
 ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS subtotal INTEGER;
@@ -46,6 +49,9 @@ ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS marked_ready_at BIGINT;
 ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS collected_at BIGINT;
 ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS confirmation_number TEXT;
 ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS preparing_at BIGINT;
+ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS seated_at BIGINT;
+ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS completed_at BIGINT;
+ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS table_ids JSONB;
 CREATE UNIQUE INDEX IF NOT EXISTS fifth_requests_confirmation_number ON fifth_requests (confirmation_number) WHERE confirmation_number IS NOT NULL;
 CREATE TABLE IF NOT EXISTS fifth_request_events (
   id BIGSERIAL PRIMARY KEY,
@@ -105,6 +111,11 @@ CREATE TABLE IF NOT EXISTS fifth_reservation_rules (
   no_show_minutes INTEGER NOT NULL DEFAULT 15,
   hours JSONB NOT NULL DEFAULT '[]',
   default_hours_applied BOOLEAN NOT NULL DEFAULT false
+);
+CREATE TABLE IF NOT EXISTS fifth_host_state (
+  id BOOLEAN PRIMARY KEY DEFAULT true,
+  revision INTEGER NOT NULL DEFAULT 0,
+  state JSONB NOT NULL
 );
 CREATE TABLE IF NOT EXISTS fifth_staff_users (
   id TEXT PRIMARY KEY,

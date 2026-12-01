@@ -5,7 +5,8 @@ const {MenuStore} = require('./menu-store.cjs');
 const {PickupSettings} = require('./pickup-settings.cjs');
 const {NotificationOutbox} = require('./notification-outbox.cjs');
 const {validateEdit,localNow}=require('./reservation-validation.cjs');
-const {ReservationRules}=require('./reservation-rules.cjs');
+const {ReservationRules,stamp}=require('./reservation-rules.cjs');
+const {HostStore}=require('./host-store.cjs');
 const {WriteQueue} = require('./write-queue.cjs');
 const database = require('./database.cjs');
 
@@ -15,7 +16,7 @@ const COLUMNS = [
   'request_key','fingerprint','confirmed_at','accepted_at','ready_at','arrived_at',
   'no_show_at','cancelled_at','cancellation_reason','notified','source','timezone',
   'reason','subtotal','items','marked_ready_at','collected_at','created_at','updated_at','revision',
-  'confirmation_number','preparing_at'
+  'confirmation_number','preparing_at','seated_at','completed_at','table_ids'
 ];
 
 const numeric = (value) => value === null || value === undefined ? null : Number(value);
@@ -29,7 +30,8 @@ function requestRow(r) {
     numeric(r.noShowAt), numeric(r.cancelledAt), r.cancellationReason ?? null, typeof r.notified === 'boolean' ? r.notified : null, r.source ?? null, r.timezone ?? null,
     r.reason ?? null, numeric(r.subtotal), Array.isArray(r.items) ? JSON.stringify(r.items) : null, numeric(r.markedReadyAt), numeric(r.collectedAt),
     numeric(r.createdAt), numeric(r.updatedAt ?? r.createdAt), r.revision,
-    r.confirmationNumber ?? null, numeric(r.preparingAt)
+    r.confirmationNumber ?? null, numeric(r.preparingAt), numeric(r.seatedAt), numeric(r.completedAt),
+    Array.isArray(r.tableIds) ? JSON.stringify(r.tableIds) : null
   ];
 }
 
@@ -85,6 +87,9 @@ function recordFromRow(row, events) {
   if (row.updated_at !== null) r.updatedAt = Number(row.updated_at);
   if (row.confirmation_number != null) r.confirmationNumber = row.confirmation_number;
   if (row.preparing_at != null) r.preparingAt = Number(row.preparing_at);
+  if (row.seated_at != null) r.seatedAt = Number(row.seated_at);
+  if (row.completed_at != null) r.completedAt = Number(row.completed_at);
+  if (Array.isArray(row.table_ids)) r.tableIds = row.table_ids;
   return r;
 }
 
@@ -95,6 +100,7 @@ class ServiceStore {
     this.pool = this.backend === 'postgres' ? (options.pool || database.createPool(process.env.DATABASE_URL)) : null;
     const storeOptions = { backend: this.backend, pool: this.pool };
     this.reservationRules=new ReservationRules(path.join(path.dirname(file),'reservation-rules.json'),storeOptions);
+    this.host=new HostStore(path.join(path.dirname(file),'host-state.json'),storeOptions);
     this.menu = new MenuStore(path.join(path.dirname(file),'menu-availability.json'),storeOptions);
     this.pickup = new PickupSettings(path.join(path.dirname(file),'pickup-settings.json'),storeOptions);
     this.outbox = new NotificationOutbox(path.join(path.dirname(file),'notifications.json'),storeOptions);
@@ -132,7 +138,7 @@ class ServiceStore {
         if (this.ensureConfirmationNumbers() || (!stored.length && this.records.length)) {
           await this.persist(this.records);
         }
-        await Promise.all([this.menu.ready(), this.pickup.ready(), this.reservationRules.ready(), this.outbox.ready()]);
+        await Promise.all([this.menu.ready(), this.pickup.ready(), this.reservationRules.ready(), this.outbox.ready(), this.host.ready()]);
         this.dbError = null;
         console.log('Database schema ready. Loaded ' + this.records.length + ' requests.');
       } catch (error) {
@@ -143,6 +149,7 @@ class ServiceStore {
         this.pickup.readyPromise = null;
         this.reservationRules.readyPromise = null;
         this.outbox.readyPromise = null;
+        this.host.readyPromise = null;
       }
       return this;
     })();
@@ -190,6 +197,143 @@ class ServiceStore {
     return changed;
   }
   reservationCheck(candidate){return this.reservationRules.check(candidate,this.records);}
+  localDate(at=Date.now()){return localNow(at).slice(0,10);}
+  turnStatus(minutesLeft){
+    if(!Number.isFinite(minutesLeft))return null;
+    if(minutesLeft<0)return 'overdue';
+    if(minutesLeft<=15)return 'due';
+    return 'on';
+  }
+  hostOccupiedTableIds(date=this.localDate(),exclude=null){
+    const occupied=new Map();
+    for(const r of this.records){
+      if(r.type!=='reservation'||r.status!=='seated'||r.date!==date)continue;
+      if(exclude&&exclude.kind==='reservation'&&exclude.id===r.id)continue;
+      for(const id of r.tableIds||[])occupied.set(id,{kind:'reservation',id:r.id});
+    }
+    for(const entry of this.host.get().waitlist){
+      if(entry.status!=='seated'||entry.date!==date)continue;
+      if(exclude&&exclude.kind==='waitlist'&&exclude.id===entry.id)continue;
+      for(const id of entry.tableIds||[])occupied.set(id,{kind:'waitlist',id:entry.id});
+    }
+    return occupied;
+  }
+  validateHostTables(tableIds,guests,date,exclude=null){
+    if(!Array.isArray(tableIds)||!tableIds.length||tableIds.length>20)throw Error('Choose between 1 and 20 tables.');
+    const unique=[...new Set(tableIds.map(id=>typeof id==='string'?id.trim():''))];
+    if(unique.length!==tableIds.length||unique.some(id=>!id))throw Error('Choose valid tables.');
+    const state=this.host.get();
+    const tables=unique.map(id=>state.tables.find(table=>table.id===id));
+    const missing=unique.find((id,index)=>!tables[index]);
+    if(missing){const e=Error('Table '+missing+' no longer exists. Reload the floor.');e.status=409;throw e;}
+    const inactive=tables.find(table=>!table.active);
+    if(inactive)throw Error('Table '+inactive.name+' is not active.');
+    const dirty=tables.find(table=>table.dirty);
+    if(dirty)throw Error('Table '+dirty.name+' needs to be cleaned before seating.');
+    const seats=tables.reduce((sum,table)=>sum+table.seats,0);
+    if(seats<guests)throw Error('The selected tables seat '+seats+', but this party has '+guests+' guests.');
+    const occupied=this.hostOccupiedTableIds(date,exclude);
+    const clash=unique.find(id=>occupied.has(id));
+    if(clash){const table=tables.find(item=>item.id===clash);throw Error('Table '+(table?table.name:clash)+' is already occupied.');}
+    return tables;
+  }
+  requireSeatingDay(date){
+    if(date!==this.localDate()){const e=Error('Seating is available for today’s service only.');e.status=409;throw e;}
+  }
+  hostSnapshot(date){
+    const today=this.localDate();
+    if(date===undefined||date===null||date==='')date=today;
+    if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)){const e=Error('Choose a valid date.');e.status=400;throw e;}
+    const parsed=new Date(date+'T12:00:00Z');
+    if(!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==date){const e=Error('Choose a valid date.');e.status=400;throw e;}
+    const state=this.host.get(),rules=this.reservationRules.get(),now=Date.now(),local=localNow(now);
+    const localStamp=stamp(local.slice(0,10),local.slice(11,16));
+    const tableById=new Map(state.tables.map(table=>[table.id,table]));
+    const tableName=id=>tableById.get(id)?.name||id;
+    const reservations=this.records
+      .filter(r=>r.type==='reservation'&&r.date===date&&!['declined','cancelled','no_show'].includes(r.status))
+      .sort((a,b)=>String(a.time).localeCompare(String(b.time))||a.createdAt-b.createdAt)
+      .map(r=>{
+        const tableIds=Array.isArray(r.tableIds)?r.tableIds:[];
+        const seatedAt=Number.isFinite(Number(r.seatedAt))?Number(r.seatedAt):null;
+        const duration=r.durationMinutes||rules.durationMinutes;
+        const endsAt=seatedAt?seatedAt+duration*60000:null;
+        const minutesLeft=endsAt?Math.round((endsAt-now)/60000):null;
+        const scheduled=stamp(r.date,r.time);
+        const lateMinutes=r.status==='confirmed'&&scheduled!==null&&localStamp!==null&&localStamp>scheduled?Math.floor((localStamp-scheduled)/60000):0;
+        return {...r,assignedTables:tableIds.map(tableName),endsAt,minutesLeft,turnStatus:this.turnStatus(minutesLeft),...(r.status==='arrived'?{waitMinutes:r.arrivedAt?Math.max(0,Math.floor((now-r.arrivedAt)/60000)):0}:{}),...(lateMinutes>0?{lateMinutes}:{})};
+      });
+    const waitlist=state.waitlist
+      .filter(entry=>entry.date===date&&['waiting','seated'].includes(entry.status))
+      .sort((a,b)=>a.createdAt-b.createdAt)
+      .map(entry=>{
+        const tableIds=Array.isArray(entry.tableIds)?entry.tableIds:[];
+        const seatedAt=Number.isFinite(Number(entry.seatedAt))?Number(entry.seatedAt):null;
+        const endsAt=seatedAt?seatedAt+rules.durationMinutes*60000:null;
+        const minutesLeft=endsAt?Math.round((endsAt-now)/60000):null;
+        return {...entry,tableIds,assignedTables:tableIds.map(tableName),seatedAt,endsAt,minutesLeft,turnStatus:this.turnStatus(minutesLeft),waitedMinutes:Math.max(0,Math.floor((now-entry.createdAt)/60000))};
+      });
+    const occupied=new Map();
+    for(const r of reservations)if(r.status==='seated')for(const id of r.tableIds||[])occupied.set(id,{kind:'reservation',party:r});
+    for(const entry of waitlist)if(entry.status==='seated')for(const id of entry.tableIds||[])occupied.set(id,{kind:'waitlist',party:entry});
+    const tables=state.tables.map(table=>{
+      const hit=table.active?occupied.get(table.id):null;
+      const party=hit?{
+        kind:hit.kind,id:hit.party.id,name:hit.party.name,phone:hit.party.phone,guests:hit.party.guests,
+        status:hit.party.status,time:hit.party.time||null,seatedAt:hit.party.seatedAt,endsAt:hit.party.endsAt,
+        minutesLeft:hit.party.minutesLeft,turnStatus:hit.party.turnStatus,tableIds:hit.party.tableIds||[],assignedTables:hit.party.assignedTables||[]
+      }:null;
+      return {...table,status:!table.active?'inactive':table.dirty?'dirty':party?'seated':'open',party};
+    });
+    const activeTables=tables.filter(table=>table.active);
+    const seatedReservations=reservations.filter(r=>r.status==='seated');
+    const seatedWaitlist=waitlist.filter(entry=>entry.status==='seated');
+    const day=rules.hours[parsed.getUTCDay()];
+    const service=day===null?{configured:false,closed:false,open:null,close:null}:day.closed?{configured:true,closed:true,open:null,close:null}:{configured:true,closed:false,open:day.open,close:day.close};
+    return {
+      date,today,isToday:date===today,now:local.slice(11,16),zones:state.zones,tables,reservations,waitlist,
+      summary:{
+        openTables:activeTables.filter(table=>table.status==='open').length,
+        dirtyTables:activeTables.filter(table=>table.status==='dirty').length,
+        seatedParties:seatedReservations.length+seatedWaitlist.length,
+        guestsSeated:seatedReservations.reduce((sum,r)=>sum+(r.guests||0),0)+seatedWaitlist.reduce((sum,entry)=>sum+(entry.guests||0),0),
+        waiting:waitlist.filter(entry=>entry.status==='waiting').length,
+        waitingGuests:waitlist.filter(entry=>entry.status==='waiting').reduce((sum,entry)=>sum+(entry.guests||0),0),
+        confirmed:reservations.filter(r=>r.status==='confirmed').length,
+        arrived:reservations.filter(r=>r.status==='arrived').length,
+        pending:reservations.filter(r=>r.status==='pending').length,
+      },
+      service,durationMinutes:rules.durationMinutes,noShowMinutes:rules.noShowMinutes,
+      rulesRevision:rules.revision,floorRevision:state.revision,
+    };
+  }
+  hostUpdateLayout(input){
+    const nextIds=new Set((Array.isArray(input&&input.tables)?input.tables:[]).map(table=>table&&table.id).filter(Boolean));
+    const removed=this.host.get().tables.filter(table=>!nextIds.has(table.id));
+    const occupied=this.hostOccupiedTableIds(this.localDate());
+    const busy=removed.find(table=>occupied.has(table.id));
+    if(busy)throw Error('Table '+busy.name+' is occupied. Finish the visit before removing it.');
+    return this.host.updateLayout(input);
+  }
+  hostSetTableDirty(id,dirty){
+    const table=this.host.get().tables.find(item=>item.id===id);
+    if(!table){const e=Error('Table not found.');e.status=404;throw e;}
+    if(this.hostOccupiedTableIds(this.localDate()).has(id))throw Error('Table '+table.name+' is still occupied. Finish the visit first.');
+    return this.host.setTableDirty(id,dirty===true,Date.now());
+  }
+  hostAddWaitlist(input,context={}){return this.host.addWaitlist(input,context);}
+  hostUpdateWaitlist(id,input,context={}){
+    const entry=this.host.get().waitlist.find(item=>item.id===id);
+    if(!entry){const e=Error('Walk-in not found.');e.status=404;throw e;}
+    if(!input||input.revision!==entry.revision){const e=Error('This walk-in changed in another tab. Reload before saving.');e.status=409;throw e;}
+    if(input.action==='seat'||input.action==='move'){
+      this.requireSeatingDay(entry.date);
+      this.validateHostTables(input.tableIds,entry.guests,entry.date,{kind:'waitlist',id});
+    }
+    const updated=this.host.updateWaitlist(id,input,context);
+    if(input.action==='complete')this.host.markTablesDirty(updated.tableIds,Date.now());
+    return updated;
+  }
   autoCancelNoShows(now=Date.now()){
     const records=this.list();let changed=0;
     for(const r of records)if(this.reservationRules.expired(r,now)){
@@ -328,7 +472,21 @@ class ServiceStore {
       r.status='cancelled';r.cancellationReason=input.reason.trim();r.cancelledAt=at;
       change={reason:r.cancellationReason};
     } else if(input.action==='arrive' && r.type==='reservation' && r.status==='confirmed') {
-      r.status='arrived';r.arrivedAt=at;
+      r.status='arrived';r.arrivedAt=at;r.updatedAt=at;
+    } else if(input.action==='seat_reservation' && r.type==='reservation' && ['confirmed','arrived'].includes(r.status)) {
+      this.requireSeatingDay(r.date);
+      const tables=this.validateHostTables(input.tableIds,r.guests,r.date,{kind:'reservation',id:r.id});
+      if(!r.arrivedAt)r.arrivedAt=at;
+      r.status='seated';r.seatedAt=at;r.tableIds=tables.map(table=>table.id);r.updatedAt=at;
+      change={tableIds:r.tableIds,seatedAt:at};
+    } else if(input.action==='move_reservation' && r.type==='reservation' && r.status==='seated') {
+      this.requireSeatingDay(r.date);
+      const tables=this.validateHostTables(input.tableIds,r.guests,r.date,{kind:'reservation',id:r.id});
+      r.tableIds=tables.map(table=>table.id);r.updatedAt=at;
+      change={tableIds:r.tableIds};
+    } else if(input.action==='complete_reservation' && r.type==='reservation' && r.status==='seated') {
+      r.status='completed';r.completedAt=at;r.updatedAt=at;
+      change={completedAt:at};
     } else if(input.action==='no_show' && r.type==='reservation' && r.status==='confirmed') {
       if(!/^\d{4}-\d{2}-\d{2}$/.test(r.date)||!/^\d{2}:\d{2}$/.test(r.time))throw Error('Correct this reservation date and time before marking a no-show.');
       if(r.date+'T'+r.time>localNow(at))throw Error('A reservation cannot be marked no-show before its scheduled time.');
@@ -363,7 +521,9 @@ class ServiceStore {
     r.revision++;
     r.events.push({action:input.action, at, ...(context.actor?{actor:context.actor}:{}), ...(change || {}), ...(input.action === 'time' ? {minutes:r.minutes} : {}), ...(r.reason ? {reason:r.reason} : {})});
     this.enqueueCustomerNotifications(r, input.action, at);
-    this.commit(records); return r;
+    this.commit(records);
+    if(input.action==='complete_reservation'&&r.type==='reservation')this.host.markTablesDirty(r.tableIds||[],at);
+    return r;
   }
   customerNotificationKind(r, action) {
     if (r.type === 'reservation') {
@@ -407,11 +567,13 @@ class ServiceStore {
       this.pickup.flush(),
       this.reservationRules.flush(),
       this.outbox.flush(),
+      this.host.flush(),
     ]);
   }
   health() {
-    const pendingWrites = this.writes.pending + this.menu.writes.pending + this.pickup.writes.pending + this.reservationRules.writes.pending + this.outbox.writes.pending;
-    const lastWriteError = this.writes.lastError || this.menu.writes.lastError || this.pickup.writes.lastError || this.reservationRules.writes.lastError || this.outbox.writes.lastError;
+    const hostHealth = this.host.health();
+    const pendingWrites = this.writes.pending + this.menu.writes.pending + this.pickup.writes.pending + this.reservationRules.writes.pending + this.outbox.writes.pending + hostHealth.pendingWrites;
+    const lastWriteError = this.writes.lastError || this.menu.writes.lastError || this.pickup.writes.lastError || this.reservationRules.writes.lastError || this.outbox.writes.lastError || hostHealth.lastWriteError;
     return {
       backend: this.backend,
       ready: this.backend === 'json' ? true : (this.schemaReady && !this.dbError),

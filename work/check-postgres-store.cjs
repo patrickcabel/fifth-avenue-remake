@@ -11,11 +11,11 @@ const {NotificationOutbox} = require('../notification-outbox.cjs');
 const {StaffAuth} = require('../staff-auth.cjs');
 const {SCHEMA, createPool, closeDatabase} = require('../database.cjs');
 
-const COLUMNS = 38;
+const COLUMNS = 41;
 
 class FakePool {
   constructor(data = {}) {
-    this.data = { requests: [], events: [], outbox: [], menu: [], pickup: [], rules: [], ...data };
+    this.data = { requests: [], events: [], outbox: [], menu: [], pickup: [], rules: [], host: [], ...data };
     this.calls = [];
     this.inserted = {};
   }
@@ -30,6 +30,7 @@ class FakePool {
     if (/^INSERT INTO fifth_menu_items/i.test(flat)) { this.inserted.menu = { sql, params }; return { rows: [] }; }
     if (/^INSERT INTO fifth_pickup_settings/i.test(flat)) { this.inserted.pickup = { sql, params }; return { rows: [] }; }
     if (/^INSERT INTO fifth_reservation_rules/i.test(flat)) { this.inserted.rules = { sql, params }; return { rows: [] }; }
+    if (/^INSERT INTO fifth_host_state/i.test(flat)) { this.inserted.host = { sql, params }; return { rows: [] }; }
     if (/FROM fifth_requests/i.test(flat)) return { rows: this.data.requests };
     if (/FROM fifth_request_events/i.test(flat)) return { rows: this.data.events };
     if (/FROM fifth_outbox/i.test(flat)) return { rows: this.data.outbox };
@@ -38,6 +39,7 @@ class FakePool {
     if (/FROM fifth_menu_items/i.test(flat)) return { rows: this.data.menu };
     if (/FROM fifth_pickup_settings/i.test(flat)) return { rows: this.data.pickup };
     if (/FROM fifth_reservation_rules/i.test(flat)) return { rows: this.data.rules };
+    if (/FROM fifth_host_state/i.test(flat)) return { rows: this.data.host };
     return { rows: [] };
   }
   async connect() { return { query: (sql, params) => this.query(sql, params), release() {} }; }
@@ -65,6 +67,11 @@ async function main() {
     assert.ok(/ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS confirmation_number/i.test(SCHEMA), 'existing databases need the confirmation number column added');
     assert.ok(/preparing_at\s+BIGINT/i.test(SCHEMA), 'orders must persist when preparation began');
     assert.ok(/ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS preparing_at/i.test(SCHEMA), 'existing databases need the preparing column added');
+    assert.ok(/seated_at\s+BIGINT/i.test(SCHEMA), 'host stand must persist when a party was seated');
+    assert.ok(/completed_at\s+BIGINT/i.test(SCHEMA), 'host stand must persist when a visit finished');
+    assert.ok(/table_ids\s+JSONB/i.test(SCHEMA), 'host stand must persist the assigned tables');
+    assert.ok(/ALTER TABLE fifth_requests ADD COLUMN IF NOT EXISTS seated_at/i.test(SCHEMA), 'existing databases need the seated column added');
+    assert.ok(/CREATE TABLE IF NOT EXISTS fifth_host_state/i.test(SCHEMA), 'host floor and waitlist need durable storage');
 
     // 3. Writes must update in-memory state and reach the database.
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fifth-pg-'));
@@ -83,7 +90,7 @@ async function main() {
     assert.equal(fake.inserted.requests.params.length, COLUMNS);
     assert.ok(fake.inserted.requests.params.includes(order.id));
     assert.ok(!fake.inserted.requests.sql.includes("''"), 'writes must not interpolate empty strings for NULL');
-    assert.match(fake.inserted.requests.sql, /^INSERT INTO fifth_requests \(id, type, name, .*confirmation_number, preparing_at\) VALUES \(\$1, \$2, .*\$38\) ON CONFLICT \(id\) DO UPDATE SET /, 'request insert must bind every column and upsert by id');
+    assert.match(fake.inserted.requests.sql, /^INSERT INTO fifth_requests \(id, type, name, .*confirmation_number, preparing_at, seated_at, completed_at, table_ids\) VALUES \(\$1, \$2, .*\$41\) ON CONFLICT \(id\) DO UPDATE SET /, 'request insert must bind every column and upsert by id');
     assert.ok(fake.inserted.requests.sql.includes('WHERE fifth_requests.revision <= EXCLUDED.revision'), 'an older revision must never overwrite a newer one');
     assert.ok(!/DELETE FROM fifth_requests\b/i.test(fake.inserted.requests.sql), 'a single write must not replace the whole table');
     assert.ok(!fake.inserted.requests.params.includes(undefined), 'bound parameters must never be undefined');
@@ -92,6 +99,12 @@ async function main() {
     assert.equal(fake.inserted.requests.params[37], null, 'preparing_at stays empty until the kitchen starts');
     assert.ok(fake.inserted.events, 'request events must be written');
     assert.equal(fake.inserted.events.params[0], order.id);
+
+    store.hostAddWaitlist({ name: 'Walk In', phone: '5550103', guests: 2, quotedMinutes: 10 });
+    await store.flush();
+    assert.ok(fake.inserted.host, 'walk-ins must persist to the host state table');
+    assert.match(fake.inserted.host.sql, /INSERT INTO fifth_host_state/);
+    assert.equal(JSON.parse(fake.inserted.host.params[1]).waitlist[0].name, 'Walk In');
 
     // 4. A reload must reconstruct records, events and numeric fields.
     const fake2 = new FakePool({

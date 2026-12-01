@@ -3,7 +3,7 @@ function buildArrivalSeries(records, day) {
   const hours=Array.from({length:24},(_,hour)=>({hour,confirmed:0,pending:0,confirmedBookings:0,pendingBookings:0}));
   let undated=0;
   for(const r of records) {
-    if(r.type!=='reservation' || !['confirmed','pending','arrived'].includes(r.status)) continue;
+    if(r.type!=='reservation' || !['confirmed','pending','arrived','seated'].includes(r.status)) continue;
     if(!/^\d{4}-\d{2}-\d{2}$/.test(r.date || '')) {undated++;continue;}
     if(r.date!==day) continue;
     let hour;
@@ -13,7 +13,7 @@ function buildArrivalSeries(records, day) {
     if(canonical) hour=Number(canonical[1]);
     else if(legacy) hour=Number(legacy[1])%12+(legacy[2].toUpperCase()==='PM'?12:0);
     if(hour===undefined || !Number.isInteger(r.guests) || r.guests<1) continue;
-    const bucket=r.status==='arrived'?'confirmed':r.status;
+    const bucket=['arrived','seated'].includes(r.status)?'confirmed':r.status;
     hours[hour][bucket]+=r.guests;
     hours[hour][bucket+'Bookings']++;
   }

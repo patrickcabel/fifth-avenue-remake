@@ -42,6 +42,9 @@
   function clockTime(at) {
     return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Edmonton", hour: "numeric", minute: "2-digit" }).format(at) + " Calgary time";
   }
+  function todayCalgary() {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Edmonton", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  }
   function pickupTime(r) {
     const readyAt = r.readyAt || (r.acceptedAt && r.acceptedAt + r.minutes * 60000);
     return readyAt ? clockTime(readyAt) : "";
@@ -61,6 +64,9 @@
       if(r.status==='cancelled') actions='<span class="meta">Cancelled: '+escape(r.cancellationReason || '')+'</span>';
       if(r.status==='arrived') actions='<span class="meta">Guests marked as arrived.</span>';
       if(r.status==='no_show') actions='<span class="meta">Guests marked as a no-show.</span>';
+      if(['confirmed','arrived'].includes(r.status) && r.date===todayCalgary()) actions+='<button class="primary" data-action="seat_party" data-id="'+escape(r.id)+'">Seat party</button>';
+      if(r.status==='seated') actions='<span class="meta">Seated · open the host stand to move or finish this visit.</span>';
+      if(r.status==='completed') actions='<span class="meta">Visit completed. Table marked for cleaning.</span>';
     }
     if(!order && r.reservationCheck) actions+='<p class="note">'+escape((r.tableCount || 1)+' table(s) · 2-hour window. '+r.reservationCheck.warnings.join(' '))+'</p>';
     return '<article class="card"><div class="card-top"><span class="type ' + r.type + '">' + (order ? '↗ Pickup order' : '◷ Table reservation') + ' · ' + escape(r.id) + '</span><span class="badge ' + r.status + '">' + (pending ? 'Needs attention' : r.status === "preparing" ? 'Preparing' : escape(r.status.replace(/_/g," "))) + '</span></div><h3>' + escape(r.name) + '</h3><div class="meta">' + escape(r.phone) + ' · ' + (r.source === 'vapi' ? 'Vapi phone agent' : r.source === 'staff' ? (order ? 'Staff-entered pickup request' : 'Staff-entered phone reservation') : r.source === 'website' ? (order ? 'Website pickup request' : 'Website reservation request') : 'Simulated phone agent request') + '</div><div class="details">' + details + '</div>' + (r.address ? '<p class="note">' + escape(r.address) + '</p>' : '') + items + '<p class="note">Guest note: ' + escape(r.note || "None") + '</p><div class="actions">' + actions + '</div></article>';
@@ -77,16 +83,23 @@
     $("#active-stat").textContent = requests.filter(r => ["accepted", "preparing", "ready"].includes(r.status)).length;
     $("#reservation-stat").textContent = requests.filter(r => r.status === "confirmed").length;
     $("#all-count").textContent = pending.length;
+    const hostView = view === "host";
+    $("#host-count").textContent = requests.filter(r => r.type === "reservation" && ["confirmed","arrived"].includes(r.status)).length;
+    $("#stats").hidden = hostView;
+    $("#activity-panel").hidden = hostView;
+    $("#queue-header").hidden = hostView;
+    $("#queue-layout").hidden = hostView;
+    $("#host-stand").hidden = !hostView;
     for (const type of ["order", "reservation"]) $("#" + type + "-count").textContent = pending.filter(r => r.type === type).length;
-    $("#queue-title").textContent = ({ all: "All requests", order: "Pickup orders", reservation: "Reservations", history: "Request history" })[view];
-    const archived=['completed','declined','cancelled','arrived','no_show'];
+    $("#queue-title").textContent = ({ all: "All requests", order: "Pickup orders", reservation: "Reservations", history: "Request history" })[view] || "Host stand";
+    const archived=['completed','declined','cancelled','arrived','no_show','seated'];
     $('#history-filters').hidden=view!=='history';
     $('#pickup-history-count').textContent=requests.filter(r=>r.type==='order'&&archived.includes(r.status)).length;
     $('#reservation-history-count').textContent=requests.filter(r=>r.type==='reservation'&&archived.includes(r.status)).length;
     document.querySelectorAll('[data-history-type]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.historyType===historyType)));
     if(view==='history')$('#queue-title').textContent=historyType==='order'?'Pickup order history':'Reservation history';
     const query = $("#search").value.trim().toLowerCase();
-    const visible = requests.filter(r => (view === "history" ? (r.type === historyType && ["completed", "declined", "cancelled", "arrived", "no_show"].includes(r.status)) : !["completed", "declined", "cancelled", "arrived", "no_show"].includes(r.status) && (view === "all" || view === r.type)) && (r.name + " " + r.id + " " + r.phone + " " + (r.confirmationNumber || "")).toLowerCase().includes(query)).sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending") || b.createdAt - a.createdAt);
+    const visible = requests.filter(r => (view === "history" ? (r.type === historyType && ["completed", "declined", "cancelled", "arrived", "no_show", "seated"].includes(r.status)) : !["completed", "declined", "cancelled", "arrived", "no_show", "seated"].includes(r.status) && (view === "all" || view === r.type)) && (r.name + " " + r.id + " " + r.phone + " " + (r.confirmationNumber || "")).toLowerCase().includes(query)).sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending") || b.createdAt - a.createdAt);
     $("#queue").innerHTML = visible.length ? visible.map(card).join("") : '<div class="empty">' + (query ? 'No matching requests.' : 'All caught up. No requests in this queue.') + '</div>';
     document.querySelectorAll("#queue button, #queue select").forEach(el => el.disabled = busy || !connected);
     window.dispatchEvent(new CustomEvent("service-data",{detail:{requests,view,connected}}));
@@ -106,6 +119,11 @@
     const r = requests.find(r => r.id === button.dataset.id); if (!r) return;
     const action = button.dataset.action;
     if (action === "edit_reservation") { window.dispatchEvent(new CustomEvent("edit-reservation",{detail:{...r}})); return; }
+    if (action === "seat_party") {
+      document.querySelector('[data-view="host"]').click();
+      window.dispatchEvent(new CustomEvent("host-select",{detail:{kind:"reservation",id:r.id}}));
+      return;
+    }
     if (["arrive","no_show"].includes(action) && !window.confirm(action === "arrive" ? "Mark these guests as arrived?" : "Mark this reservation as a no-show?")) return;
     if (action === "decline" || action === "cancel_reservation") {
       decliningId = { id:r.id, revision:r.revision, action };

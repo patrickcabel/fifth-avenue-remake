@@ -14,6 +14,7 @@
   <script src="reservation-default-hours.js" defer></script>
   <script src="reservation-settings.js" defer></script>
   <script src="dashboard.js" defer></script>
+  <script src="host-stand.js" defer></script>
   <script src="order-entry.js" defer></script>
   <script src="menu-availability.js" defer></script>
   <script src="pickup-status.js" defer></script>
@@ -25,6 +26,7 @@
     <a class="brand" href="index.html">Fifth Avenue<span>SUSHI / SERVICE DESK</span></a>
     <div class="venue"><span class="dot"></span> Calgary · Main restaurant</div>
     <nav aria-label="Service queues">
+      <button class="nav" data-view="host">Host stand <span id="host-count">0</span></button>
       <button class="nav active" data-view="all">All requests <span id="all-count">0</span></button>
       <button class="nav" data-view="order">Pickup orders <span id="order-count">0</span></button>
       <button class="nav" data-view="reservation">Reservations <span id="reservation-count">0</span></button>
@@ -37,10 +39,34 @@
     <div class="demo-banner"><span><strong>Live workspace</strong> · Requests are saved to the restaurant database. Phone orders, cancellations and status checks are connected.</span><button id="simulate">+ Simulate incoming request</button></div>
     <div class="pickup-service"><span id="pickup-status-text" role="status">Checking pickup service…</span><button id="toggle-pickup" class="secondary" disabled>Pause pickup orders</button></div>
     <section id="request-alert-banner" class="request-alert-banner" hidden aria-label="Requests awaiting a decision"><div><strong id="request-alert-count"></strong><p id="request-alert-status" class="note"></p></div><div class="header-controls"><button id="review-requests" class="primary">Review requests</button><button id="snooze-alerts" class="secondary">Snooze 5 min</button></div></section>
-    <section class="stats" aria-label="Queue summary">
+    <section id="stats" class="stats" aria-label="Queue summary">
       <article><span>Needs attention</span><strong id="pending-stat">0</strong><small>Waiting for your decision</small></article>
       <article><span>Active pickup orders</span><strong id="active-stat">0</strong><small>Preparing or ready for collection</small></article>
       <article><span>Confirmed reservations</span><strong id="reservation-stat">0</strong><small>Upcoming bookings</small></article>
+    </section>
+    <section id="host-stand" class="host-stand" aria-labelledby="host-heading" hidden>
+      <div class="host-top">
+        <div><p class="eyebrow">FRONT OF HOUSE / TODAY’S SERVICE</p><h2 id="host-heading">Host stand</h2><p class="note" id="host-service">Loading today’s service…</p></div>
+        <div class="header-controls"><button id="host-layout-button" class="secondary" type="button">Edit floor</button><button id="host-refresh" class="secondary" type="button">Refresh</button></div>
+      </div>
+      <div id="host-summary" class="host-summary" aria-label="Host stand summary"></div>
+      <p id="host-message" class="note host-message" role="status" aria-live="polite"></p>
+      <section class="host-panel host-timeline-panel" aria-labelledby="host-timeline-heading">
+        <div class="host-panel-head"><h3 id="host-timeline-heading">Reservation timeline</h3><span class="note">Confirmed, arrived and seated · Calgary time</span></div>
+        <div id="host-timeline" class="host-timeline"></div>
+      </section>
+      <div class="host-layout">
+        <section class="host-floor" aria-labelledby="host-floor-heading">
+          <div class="host-floor-head"><h3 id="host-floor-heading">Floor map</h3><div class="host-legend"><span><i class="legend-open"></i>Open</span><span><i class="legend-seated"></i>Seated</span><span><i class="legend-dirty"></i>Dirty</span><span><i class="legend-selected"></i>Selected</span></div></div>
+          <div id="host-zones" class="host-zones"></div>
+          <p class="note">Placeholder layout. Replace table names, seats and zones with the real Fifth Avenue floor plan under “Edit floor”.</p>
+        </section>
+        <aside class="host-side">
+          <section class="host-panel" aria-labelledby="host-parties-heading"><div class="host-panel-head"><h3 id="host-parties-heading">Upcoming &amp; waiting</h3><span id="host-party-count" class="note"></span></div><div id="host-parties"></div></section>
+          <section class="host-panel" aria-labelledby="host-waitlist-heading"><div class="host-panel-head"><h3 id="host-waitlist-heading">Walk-in waitlist</h3><button id="host-add-walkin" class="secondary" type="button">+ Walk-in</button></div><div id="host-waitlist"></div></section>
+          <section class="host-panel host-seat-panel" aria-labelledby="host-seat-heading"><h3 id="host-seat-heading">Seat a party</h3><div id="host-seat"></div></section>
+        </aside>
+      </div>
     </section>
     <section id="activity-panel" class="activity-panel" aria-labelledby="activity-heading">
       <div class="activity-heading"><div><p class="eyebrow">PLAN THE SERVICE</p><h2 id="activity-heading">Expected guest arrivals</h2><p class="note">Reservation guests arriving each hour · Calgary time</p></div>
@@ -55,9 +81,9 @@
       <p id="activity-connection" class="note"></p>
       <details class="activity-table"><summary>View hourly numbers</summary><div id="activity-table"></div></details>
     </section>
-    <section class="queue-header"><div><p class="eyebrow">THE LIVE FLOOR</p><h2 id="queue-title">All requests</h2></div><div class="header-controls"><button id="new-order" class="primary">+ New pickup order</button><button id="new-reservation" class="primary" hidden>+ New reservation</button></div><label class="search"><span class="sr-only">Search customer or request</span><input id="search" type="search" placeholder="Search name or request…"></label></section>
+    <section id="queue-header" class="queue-header"><div><p class="eyebrow">THE LIVE FLOOR</p><h2 id="queue-title">All requests</h2></div><div class="header-controls"><button id="new-order" class="primary">+ New pickup order</button><button id="new-reservation" class="primary" hidden>+ New reservation</button></div><label class="search"><span class="sr-only">Search customer or request</span><input id="search" type="search" placeholder="Search name or request…"></label></section>
     <div id="history-filters" class="history-filters" hidden role="group" aria-label="History type"><button type="button" class="secondary" data-history-type="order" aria-pressed="true">Pickup orders <span id="pickup-history-count">0</span></button><button type="button" class="secondary" data-history-type="reservation" aria-pressed="false">Reservations <span id="reservation-history-count">0</span></button></div>
-    <div class="queue-layout"><section id="queue" aria-label="Requests"></section><aside class="guide"><span class="guide-icon">↳</span><h3>A warm welcome<br>starts here.</h3><p>Review the details, set a realistic time, and let your guest know you’re on it.</p><hr><h4>Pickup service</h4><p><b>01</b> Review the incoming pickup request.</p><p><b>02</b> Set the pickup time and accept.</p><p><b>03</b> Mark ready, then collected.</p><div class="guide-note">Delivery stays with Skip and Uber Eats. This desk handles pickup and reservations. Phone orders, cancellations and status checks run through the voice agent; customer confirmations queue through the outbox and retry until a delivery provider is connected.</div></aside></div>
+    <div id="queue-layout" class="queue-layout"><section id="queue" aria-label="Requests"></section><aside class="guide"><span class="guide-icon">↳</span><h3>A warm welcome<br>starts here.</h3><p>Review the details, set a realistic time, and let your guest know you’re on it.</p><hr><h4>Pickup service</h4><p><b>01</b> Review the incoming pickup request.</p><p><b>02</b> Set the pickup time and accept.</p><p><b>03</b> Mark ready, then collected.</p><div class="guide-note">Delivery stays with Skip and Uber Eats. This desk handles pickup and reservations. Phone orders, cancellations and status checks run through the voice agent; customer confirmations queue through the outbox and retry until a delivery provider is connected.</div></aside></div>
     <p id="notice" role="status" aria-live="polite"></p>
   </main>
   <dialog id="staff-accounts-dialog" aria-labelledby="staff-accounts-heading">
@@ -77,7 +103,7 @@
       <div class="customer-fields"><label>Total tables<input name="totalTables" type="number" min="1" max="500"></label><label>Keep for walk-ins<input name="walkInTables" type="number" min="0" max="500"></label></div>
       <p class="note">Table duration: <strong>2 hours</strong>. Confirmed reservations are automatically cancelled if not marked arrived within <strong>15 minutes</strong>. Check guests in promptly.</p>
       <h3>Reservation service hours</h3><button id="use-restaurant-hours" type="button" class="secondary">Use restaurant hours</button><p class="note">Default: Mon–Fri 11 AM–9 PM; Sat–Sun noon–9 PM. Latest two-hour reservation starts at 7 PM.</p><p class="note">The entire two-hour booking must finish before closing. Leave unknown days unconfigured. These are same-day windows; overnight service is not supported yet.</p>
-      <div id="reservation-hours"></div><p class="note">Capacity counts confirmed and arrived bookings during their two-hour windows. Pending requests do not hold tables. Walk-ins are protected by the table allowance rather than tracked individually.</p>
+      <div id="reservation-hours"></div><p class="note">Capacity counts confirmed, arrived and seated bookings during their two-hour windows. Pending requests do not hold tables. Walk-ins are protected by the table allowance and tracked individually on the host stand.</p>
       <p id="reservation-settings-error" role="alert"></p>
       <div class="dialog-actions"><button id="close-reservation-settings" type="button" class="secondary">Cancel</button><button type="submit" class="primary">Save settings</button></div>
     </form>
@@ -129,5 +155,34 @@
     </form>
   </dialog>
   <dialog id="decline-dialog"><form id="decline-form"><p class="eyebrow">REQUEST DECISION</p><h2>Decline request</h2><label>Reason for declining<textarea id="decline-reason" required maxlength="300" placeholder="For example: fully booked at the requested time"></textarea></label><div class="dialog-actions"><button type="button" id="cancel-decline" class="secondary">Go back</button><button class="danger" type="submit">Decline request</button></div></form></dialog>
+  <dialog id="walkin-dialog" aria-labelledby="walkin-heading">
+    <form id="walkin-form">
+      <p class="eyebrow">FRONT OF HOUSE / WALK-IN</p>
+      <h2 id="walkin-heading">Add walk-in</h2>
+      <p class="note">Walk-ins join today’s waitlist. Seat them from the host stand when a table is ready.</p>
+      <div class="customer-fields">
+        <label>Guest name<input id="walkin-name" name="name" required maxlength="100" autocomplete="name"></label>
+        <label>Phone<input id="walkin-phone" name="phone" type="tel" required maxlength="25" autocomplete="tel"></label>
+        <label>Guests<input id="walkin-guests" name="guests" type="number" min="1" max="30" step="1" value="2" required></label>
+        <label>Quoted wait · minutes<input id="walkin-quote" name="quotedMinutes" type="number" min="0" max="180" step="5" value="15" required></label>
+      </div>
+      <label>Notes<textarea id="walkin-note" name="note" maxlength="500" placeholder="High chair, accessibility, occasion…"></textarea></label>
+      <p id="walkin-error" class="form-error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" class="secondary" data-close-walkin>Cancel</button><button type="submit" class="primary">Add to waitlist</button></div>
+    </form>
+  </dialog>
+  <dialog id="floor-dialog" aria-labelledby="floor-heading">
+    <form id="floor-form">
+      <p class="eyebrow">FRONT OF HOUSE / FLOOR PLAN</p>
+      <h2 id="floor-heading">Edit floor</h2>
+      <p class="note">Placeholder inventory. Replace these names, seat counts and zones with the real restaurant layout. Removing an occupied table is blocked.</p>
+      <label>Zones, separated by commas<input id="floor-zones" value="Window, Dining Room, Bar, Patio, Private" autocomplete="off"></label>
+      <div class="host-panel-head"><h3>Tables</h3><span id="floor-table-count" class="note"></span></div>
+      <div id="floor-tables" class="floor-tables"></div>
+      <button id="floor-add-table" type="button" class="secondary">+ Add table</button>
+      <p id="floor-error" class="form-error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" class="secondary" data-close-floor>Cancel</button><button type="submit" class="primary">Save floor</button></div>
+    </form>
+  </dialog>
 </body>
 </html>

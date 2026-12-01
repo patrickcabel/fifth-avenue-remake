@@ -13,11 +13,12 @@ const result=buildArrivalSeries([
   {...reservation,time:'12:00 PM',guests:5},
   {...reservation,time:'7:00 PM',guests:1},
   {...reservation,time:'bad',guests:30},
-  {...reservation,time:'19:00',guests:'4'}
+  {...reservation,time:'19:00',guests:'4'},
+  {...reservation,status:'seated',guests:4}
 ],'2026-11-06');
 assert.equal(result.hours.length,24);
-assert.equal(result.hours[19].confirmed,7);
-assert.equal(result.hours[19].confirmedBookings,3);
+assert.equal(result.hours[19].confirmed,11);
+assert.equal(result.hours[19].confirmedBookings,4);
 assert.equal(result.hours[19].pending,6);
 assert.equal(result.hours[0].confirmed,3);
 assert.equal(result.hours[12].confirmed,5);
