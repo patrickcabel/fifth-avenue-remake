@@ -34,7 +34,7 @@ body {
   color: var(--ink);
   font-family: "Manrope", sans-serif;
   line-height: 1.75;
-  cursor: auto;
+  cursor: url("chopsticks-cursor.svg") 2 2, auto;
 }
 
 a,
@@ -42,7 +42,7 @@ button,
 summary,
 [role="button"],
 select {
-  cursor: pointer;
+  cursor: url("chopsticks-cursor.svg") 2 2, pointer;
 }
 
 input,
@@ -139,7 +139,7 @@ a {
   border-radius: 2px;
   background: transparent;
   color: var(--gold);
-  cursor: pointer;
+  cursor: url("chopsticks-cursor.svg") 2 2, pointer;
 }
 
 .nav-toggle-icon,
@@ -307,6 +307,47 @@ a {
   padding: 92px 0 64px;
 }
 
+.hero.home-hero {
+  display: flex;
+  align-items: center;
+  min-height: clamp(560px, 76vh, 780px);
+  padding: 132px 0 116px;
+  background-color: #0a0807;
+  background-image:
+    linear-gradient(
+      92deg,
+      rgba(10, 8, 7, 0.95) 0%,
+      rgba(10, 8, 7, 0.86) 38%,
+      rgba(10, 8, 7, 0.56) 70%,
+      rgba(10, 8, 7, 0.66) 100%
+    ),
+    linear-gradient(180deg, rgba(10, 8, 7, 0.42) 0%, rgba(10, 8, 7, 0.72) 100%),
+    url("https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=1600&q=80");
+  background-position: center, center, center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  border-bottom: 1px solid var(--gold-line);
+}
+
+.home-hero .hero-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.home-hero .hero-copy {
+  position: relative;
+  z-index: 1;
+}
+
+.home-hero h1 {
+  text-shadow: 0 2px 40px rgba(0, 0, 0, 0.5);
+}
+
+.home-hero .lede,
+.home-hero .eyebrow {
+  text-shadow: 0 1px 22px rgba(0, 0, 0, 0.55);
+}
+
 .hero-grid {
   display: grid;
   grid-template-columns: 1.05fr 0.95fr;
@@ -401,20 +442,6 @@ a {
   border-radius: var(--radius);
   overflow: hidden;
   box-shadow: var(--shadow);
-}
-
-.hero-visual {
-  position: relative;
-  height: clamp(460px, 42vw, 600px);
-  border-color: var(--gold-line);
-  box-shadow: 22px 22px 0 -1px rgba(201, 168, 106, 0.08), var(--shadow);
-}
-
-.hero-visual img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: saturate(0.92) contrast(1.05) brightness(0.94);
 }
 
 .section {
@@ -760,7 +787,7 @@ a {
   font-size: clamp(2rem, 3vw, 2.5rem);
   line-height: 1;
   color: rgba(255, 255, 255, 0.28);
-  cursor: pointer;
+  cursor: url("chopsticks-cursor.svg") 2 2, pointer;
   transition: transform 0.2s ease, color 0.2s ease;
 }
 
@@ -982,7 +1009,7 @@ a {
   align-items: center;
   gap: 16px;
   padding: 16px 20px;
-  cursor: pointer;
+  cursor: url("chopsticks-cursor.svg") 2 2, pointer;
   list-style: none;
 }
 
@@ -1434,7 +1461,7 @@ a {
   justify-content: space-between;
   gap: 16px;
   list-style: none;
-  cursor: pointer;
+  cursor: url("chopsticks-cursor.svg") 2 2, pointer;
   font-family: "Cormorant Garamond", serif;
   font-size: 1.35rem;
   font-weight: 500;
@@ -1642,8 +1669,14 @@ a {
     font-size: 4rem;
   }
 
-  .hero-visual {
-    box-shadow: 14px 14px 0 -1px rgba(201, 168, 106, 0.08), var(--shadow);
+  .hero.home-hero {
+    min-height: 0;
+    padding: 88px 0 76px;
+    background-image:
+      linear-gradient(180deg, rgba(10, 8, 7, 0.86) 0%, rgba(10, 8, 7, 0.9) 55%, rgba(10, 8, 7, 0.94) 100%),
+      linear-gradient(180deg, rgba(10, 8, 7, 0.3) 0%, rgba(10, 8, 7, 0.55) 100%),
+      url("https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=1200&q=80");
+    background-position: center, center, 68% center;
   }
 
   .section {
@@ -1666,6 +1699,10 @@ a {
 
   .hero {
     padding: 64px 0 48px;
+  }
+
+  .hero.home-hero {
+    padding: 60px 0 56px;
   }
 
   .eyebrow {
