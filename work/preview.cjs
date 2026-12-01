@@ -8,6 +8,20 @@ const root = path.resolve(__dirname, '..');
 const {ServiceStore} = require('../service-store.cjs');
 const store = new ServiceStore(process.env.DATA_FILE || path.join(root, 'work', 'data', 'requests.json'), {backend: hosting.databaseUrl ? 'postgres' : 'json'});
 store.ready();
+const {availability:publicReservationAvailability,withinServiceHours}=require('../public-reservations.cjs');
+const reservationAttempts=new Map();
+function clientIp(req){
+  const forwarded=String(req.headers['x-forwarded-for']||'').split(',')[0].trim();
+  return forwarded || req.socket.remoteAddress || 'unknown';
+}
+function reservationRateLimited(ip){
+  const now=Date.now(),windowMs=10*60*1000,limit=5;
+  const recent=(reservationAttempts.get(ip)||[]).filter(at=>now-at<windowMs);
+  if(recent.length>=limit)return true;
+  recent.push(now);reservationAttempts.set(ip,recent);
+  if(reservationAttempts.size>500)for(const [key,times] of reservationAttempts)if(!times.length||now-times[times.length-1]>=windowMs)reservationAttempts.delete(key);
+  return false;
+}
 const {StaffAuth}=require('../staff-auth.cjs');
 const auth=new StaffAuth(path.join(path.dirname(store.file),'staff-account.json'),{backend:store.backend,pool:store.pool});
 auth.secureCookies=!!hosting.publicOrigin;
@@ -48,7 +62,7 @@ http.createServer(async (req, res) => {
       const input=JSON.parse(body);res.setHeader('Set-Cookie',demo.unlock(input.password,req.socket.remoteAddress));return send(200,{ok:true});
     }catch(e){return send(e.status||400,{error:e.status?e.message:'Invalid request.'});}
   }
-  if(demo && name!=='/api/health' && (name.startsWith('/api/') || ['/', '/dashboard.html','/login.html','/__reload'].includes(name)) && !demo.valid(req.headers.cookie)){
+  if(demo && name!=='/api/health' && !['/api/reservation-availability','/api/reservations'].includes(name) && (name.startsWith('/api/') || ['/', '/dashboard.html','/login.html','/__reload'].includes(name)) && !demo.valid(req.headers.cookie)){
     if(name.startsWith('/api/')){res.writeHead(401,{'Content-Type':'application/json'}).end(JSON.stringify({error:'Open /demo-access.html to unlock this demo.'}));return;}
     res.writeHead(302,{'Location':'/demo-access.html','Cache-Control':'no-store'}).end();return;
   }
@@ -83,6 +97,33 @@ http.createServer(async (req, res) => {
       }catch(e){return json(e.status || 400,{error:e.message});}
     }
     await store.ready();
+    if(req.method==='GET' && name==='/api/reservation-availability'){
+      const date=new URL(req.url,'http://localhost').searchParams.get('date') || '';
+      const result=publicReservationAvailability(store,date);
+      return result.error?json(400,{error:result.error}):json(200,result);
+    }
+    if(req.method==='POST' && name==='/api/reservations'){
+      if(!req.headers.origin || !hosting.allowedOrigins.has(req.headers.origin))return json(403,{error:'Origin rejected.'});
+      if(!req.headers['content-type']?.startsWith('application/json'))return json(415,{error:'JSON required.'});
+      let body='';
+      for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>16384)return json(413,{error:'Request too large.'});}
+      let input;try{input=JSON.parse(body);}catch{return json(400,{error:'Invalid request.'});}
+      if(!input||typeof input!=='object'||Array.isArray(input))return json(400,{error:'Invalid request.'});
+      if(typeof input.company==='string'&&input.company.trim())return json(400,{error:'Request could not be sent.'});
+      const email=typeof input.email==='string'?input.email.trim():'';
+      if(email && (email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)))return json(400,{error:'Enter a valid email address or leave it blank.'});
+      const rules=store.reservationRules.get();
+      if(!withinServiceHours(rules,input.date,input.time))return json(400,{error:'Choose a time within our reservation hours.'});
+      const check=store.reservationCheck({date:input.date,time:input.time,guests:input.guests,tableCount:1});
+      if(!check.allowed)return json(409,{error:'That time is no longer available. Please choose another time or call (825) 205-9668.'});
+      const known=typeof input.requestKey==='string'&&store.list().some(r=>r.requestKey===input.requestKey);
+      if(!known&&reservationRateLimited(clientIp(req)))return json(429,{error:'Too many requests. Please call the restaurant at (825) 205-9668.'});
+      try{
+        const r=store.create({type:'reservation',name:input.name,phone:input.phone,email,note:input.note,date:input.date,time:input.time,guests:input.guests,referrer:input.referrer,requestKey:input.requestKey},{source:'website'});
+        await persist();publish();
+        return json(201,{ok:true,id:r.id,date:r.date,time:r.time,guests:r.guests,status:r.status});
+      }catch(error){return json(error.status || 400,{error:error.message});}
+    }
     const staffSession=auth.session(req.headers.cookie);
     if(!staffSession)return json(401,{error:'Staff sign-in required.'});
     if(name.startsWith('/api/staff/accounts') && staffSession.role!=='manager')return json(403,{error:'Manager access required.'});

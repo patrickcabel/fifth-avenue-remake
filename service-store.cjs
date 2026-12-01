@@ -268,6 +268,7 @@ class ServiceStore {
     if (typeof input.phone !== 'string' || !/^[+\d ()-]{7,25}$/.test(input.phone)) throw new Error('A valid phone number is required.');
     const r = {id:(input.type === 'order' ? 'ORD-' : 'RES-') + crypto.randomUUID().slice(0,8).toUpperCase(), type:input.type, name:input.name.trim(), phone:input.phone, note:String(input.note || '').slice(0,1000), status:'pending', createdAt:Date.now(), revision:1, events:[]};
     if(typeof input.email === 'string' && input.email.trim()) r.email = input.email.trim().slice(0,254);
+    if(r.type === 'reservation' && typeof input.referrer === 'string' && input.referrer.trim()) r.referrer = input.referrer.trim().slice(0,40);
     if(requestKey) {r.requestKey=requestKey;r.fingerprint=fingerprint;}
     if(context.source === 'vapi') {r.vapiCallId=context.callId;}
     if (r.type === 'order') {
@@ -294,7 +295,7 @@ class ServiceStore {
       if (input.confirmed !== undefined && typeof input.confirmed !== 'boolean') throw Error('Invalid reservation confirmation.');
       if (input.confirmed === true && input.source !== 'staff') throw Error('Only staff-entered reservations can be saved as confirmed.');
       r.guests = input.guests; r.date = input.date; r.time = input.time;
-      r.source = context.source === 'vapi' ? 'vapi' : input.source === 'staff' ? 'staff' : 'simulation';
+      r.source = context.source === 'vapi' ? 'vapi' : context.source === 'website' ? 'website' : input.source === 'staff' ? 'staff' : 'simulation';
       r.timezone='America/Edmonton';
       r.durationMinutes=120;r.tableCount=input.source==='staff'?(input.tableCount??1):1;
       if(!Number.isInteger(r.tableCount)||r.tableCount<1||r.tableCount>500)throw Error('Choose a valid table count.');
