@@ -70,3 +70,68 @@ if (menuSearch) {
     }
   });
 }
+
+const siteHeader = document.querySelector(".site-header");
+
+if (siteHeader) {
+  const updateHeader = () => {
+    siteHeader.classList.toggle("is-scrolled", window.scrollY > 12);
+  };
+
+  updateHeader();
+  window.addEventListener("scroll", updateHeader, { passive: true });
+}
+
+const revealSelector = [
+  ".intro-band p",
+  ".section-heading",
+  ".feature-card",
+  ".menu-preview",
+  ".review-card",
+  ".promo-card",
+  ".split-copy",
+  ".split-image",
+  ".callout-panel",
+  ".feedback-copy",
+  ".feedback-form",
+  ".info-card",
+  ".story-card",
+  ".gallery-card",
+  ".contact-card",
+  ".faq-item",
+  ".form-card",
+  ".karaoke-hero-copy > *",
+  ".page-hero .container > *",
+].join(",");
+
+const revealTargets = [...document.querySelectorAll(revealSelector)];
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+if (revealTargets.length && "IntersectionObserver" in window && !prefersReducedMotion) {
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-visible");
+        observer.unobserve(entry.target);
+      });
+    },
+    { rootMargin: "0px 0px -8% 0px", threshold: 0.08 }
+  );
+
+  const groupSelector = ".feature-card, .menu-preview, .review-card, .promo-card, .info-card, .gallery-card";
+
+  revealTargets.forEach((element) => {
+    const group = [...element.parentElement.children].filter((sibling) =>
+      sibling.matches(groupSelector)
+    );
+    const index = group.indexOf(element);
+
+    if (index > 0) {
+      element.style.transitionDelay = `${Math.min(index, 4) * 70}ms`;
+    }
+
+    element.classList.add("reveal");
+    observer.observe(element);
+  });
+}
