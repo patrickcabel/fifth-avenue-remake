@@ -23,6 +23,9 @@
     }
   }
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTimeout(timer);poll();}});
+  // A page restored from the back/forward cache never fires visibilitychange,
+  // so poll once immediately to pick up anything that changed while away.
+  window.addEventListener('pageshow',event=>{if(event.persisted){clearTimeout(timer);poll();}});
   window.addEventListener('pagehide',()=>clearTimeout(timer));
   poll();
 })();
