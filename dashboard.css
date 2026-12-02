@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Libre+Caslon+Display&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
 :root{font-family:'DM Sans',sans-serif;color:var(--ink);background:var(--bg);font-synthesis:none}*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit}button,a,input,select,textarea{outline-offset:4px}button{cursor:pointer;border:0}button:disabled{cursor:default;opacity:.5}.sidebar{position:fixed;inset:0 auto 0 0;width:252px;background:var(--bg-soft);color:var(--ink);padding:38px 25px;display:flex;flex-direction:column}.brand{font-family:'Libre Caslon Display',Georgia,serif;font-size:35px;text-decoration:none;color:inherit;line-height:1}.brand span{display:block;font:10px 'DM Sans',sans-serif;letter-spacing:2.6px;margin-top:14px}.venue{font-size:11px;color:var(--muted);margin:35px 0;display:flex;gap:8px;align-items:center}.dot{height:7px;width:7px;border-radius:50%;background:var(--gold)}.nav{display:flex;justify-content:space-between;width:100%;padding:15px 12px;margin-bottom:7px;background:transparent;color:var(--muted);border-radius:5px;text-align:left;font-size:13px}.nav.active{background:var(--panel-strong);color:#fff}.nav span{color:var(--gold)}.sidebar-bottom{margin-top:auto}.sidebar-bottom p,.eyebrow{font-size:10px;letter-spacing:1.8px;font-weight:700}.sidebar-bottom p{color:var(--muted)}.sidebar-bottom strong{font-family:Georgia,serif;font-size:20px;line-height:1.5;font-weight:400}.sidebar-bottom a{display:block;color:var(--gold-soft);font-size:11px;margin-top:30px}main{margin-left:252px;padding:38px 46px;max-width:1600px}header{display:flex;align-items:center;justify-content:space-between;margin-bottom:30px}.eyebrow{color:var(--gold);margin:0 0 10px}h1{font-family:'Libre Caslon Display',Georgia,serif;font-size:50px;font-weight:400;margin:0}h2{font-size:23px;font-weight:500;margin:0}.subtitle{font-size:13px;color:var(--muted);margin-bottom:0}.secondary{background:transparent;border:1px solid var(--line);border-radius:5px;padding:11px 15px;color:var(--gold-soft);font-size:12px}.demo-banner{display:flex;justify-content:space-between;align-items:center;gap:20px;background:var(--panel-alt);border:1px solid var(--line);padding:15px 18px;border-radius:6px;font-size:11px;line-height:1.6}.demo-banner button{background:var(--gold);color:white;padding:11px 15px;border-radius:4px;font-size:11px;white-space:nowrap}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:24px 0 34px}.stats article{padding:21px 24px;background:var(--panel);border:1px solid var(--line);border-radius:7px}.stats span{display:block;font-size:12px;color:var(--muted)}.stats strong{font-weight:500;font-size:37px;display:block;margin:10px 0}.stats small{font-size:10px;color:var(--muted)}.queue-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}.search input{border:1px solid var(--line);border-radius:5px;background:transparent;padding:11px 14px;font-size:12px;width:235px}.queue-layout{display:grid;grid-template-columns:minmax(0,1fr) 235px;gap:24px}.card{border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:22px;margin-bottom:15px}.card-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.type{font-size:10px;letter-spacing:1px;text-transform:uppercase;font-weight:700}.type.order{color:var(--gold)}.type.reservation{color:var(--gold-soft)}.badge{font-size:10px;background:#3a2d19;color:var(--gold-soft);padding:5px 8px;border-radius:4px}.badge.accepted,.badge.confirmed{background:#293327;color:#cad8b6}.badge.declined{background:#3b2420;color:#edb5a7}.badge.completed{background:var(--line);color:var(--muted)}.card h3{font-size:19px;font-weight:500;margin:18px 0 6px}.meta{font-size:11px;color:var(--muted);line-height:1.7}.details{display:flex;gap:30px;background:var(--panel-alt);padding:13px 15px;border-radius:4px;margin:17px 0;font-size:12px;line-height:1.8}.details strong{display:block;font-size:10px;color:var(--muted);font-weight:400}.items{margin:12px 0;padding:0;list-style:none}.items li{display:flex;justify-content:space-between;font-size:12px;padding:6px 0}.total{border-top:1px solid var(--line);padding-top:10px;display:flex;justify-content:space-between;font-size:12px}.note{font-size:11px;color:var(--muted);line-height:1.6}.actions{display:flex;align-items:center;gap:9px;border-top:1px solid var(--line);padding-top:17px;margin-top:18px;flex-wrap:wrap}.actions label{font-size:10px;color:var(--muted);margin-right:auto}.actions select{border:1px solid var(--line);padding:8px;border-radius:4px;margin-left:8px;background:var(--panel);color:var(--ink);font-size:11px}.primary{padding:11px 18px;background:var(--gold);color:white;border-radius:4px;font-size:11px}.decline{background:none;color:#edb5a7;font-size:11px;padding:11px}.guide{background:var(--panel-alt);padding:26px 23px;border-radius:6px;align-self:start}.guide-icon{font-size:32px;color:var(--gold)}.guide h3{font:29px/1.1 'Libre Caslon Display',Georgia,serif;margin:16px 0}.guide p{font-size:11px;line-height:1.9;color:var(--muted)}.guide hr{border:0;border-top:1px solid var(--line);margin:24px 0}.guide h4{font-size:12px;font-weight:500}.guide b{font-size:10px;color:var(--gold);margin-right:10px}.guide-note{font-size:10px;line-height:1.8;color:var(--muted);border-top:1px solid var(--line);margin-top:24px;padding-top:16px}#notice{position:fixed;bottom:20px;right:24px;background:var(--bg-soft);color:white;border-radius:6px;padding:15px 22px;font-size:12px;max-width:460px;box-shadow:0 5px 30px #0002}#notice:empty{display:none}.empty{padding:50px 20px;text-align:center;border:1px dashed var(--line);border-radius:6px;color:var(--muted);font-size:14px}dialog{border:1px solid var(--line);border-radius:10px;padding:28px;width:min(450px,90vw);color:var(--ink)}dialog::backdrop{background:#120f0dcc}dialog label{display:block;font-size:12px;margin-top:22px}textarea{display:block;width:100%;min-height:100px;margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:4px}.dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}.danger{background:var(--terracotta);color:#fff;border-radius:4px;padding:11px 15px;font-size:12px}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}@media(min-width:1450px){main{padding:45px 60px}}@media(max-width:1100px){.queue-layout{grid-template-columns:1fr}.guide{display:none}.sidebar{width:210px;padding:30px 20px}main{margin-left:210px;padding:30px 25px}.demo-banner{align-items:start;flex-direction:column;gap:10px}}@media(max-width:700px){.sidebar{position:static;width:auto;padding:20px}.brand{font-size:27px}.brand span{font-size:9px}.venue,.sidebar-bottom{display:none}.sidebar nav{display:flex;gap:5px;margin-top:22px;overflow:auto}.nav{white-space:nowrap;gap:15px;margin:0;padding:10px;font-size:11px}main{margin:0;padding:24px 16px}h1{font-size:40px}header{gap:12px}.stats{gap:7px}.stats article{padding:15px 10px}.stats span{font-size:10px}.stats small{line-height:1.5;display:block}.stats strong{font-size:30px}.queue-header{align-items:start;gap:15px;flex-direction:column}.search,.search input{width:100%}.card{padding:17px}.details{gap:20px;flex-wrap:wrap}#notice{left:16px;right:16px}}
 
 /* Brand colors shared with the restaurant website (styles.css). */
@@ -185,3 +185,184 @@ dialog, textarea { background: var(--panel); color: var(--ink); }
 @media(max-width:1100px){.host-layout{grid-template-columns:1fr}.host-side{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}.host-seat-panel{grid-column:1/-1}}
 @media(max-width:800px){.host-side{display:block}.host-tables{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}.host-summary{grid-template-columns:repeat(2,1fr)}.floor-row{grid-template-columns:1fr 1fr}}
 #staff-accounts-dialog{width:min(780px,95vw);max-height:92vh;overflow:auto}#staff-accounts-dialog label{display:block;font-size:12px;margin-top:15px}#staff-accounts-dialog input,#staff-accounts-dialog select{display:block;width:100%;padding:10px;margin-top:7px;border:1px solid var(--line);border-radius:4px;background:var(--bg-soft);color:var(--ink)}.staff-member{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px 0;border-bottom:1px solid var(--line);font-size:13px}.staff-member small{display:block;color:var(--muted);font-size:11px;margin-top:5px}#staff-accounts-message{font-size:12px;color:var(--gold-soft)}#staff-pin-form{padding:15px;background:var(--panel-alt);margin-top:15px}#staff-pin-form[hidden]{display:none}#staff-pin-form button{margin-top:12px}
+
+/* =====================================================================
+   Landing-page theme
+   The service desk and sign-in now share the restaurant website's palette
+   and type: warm charcoal, cream, gold, terracotta, Cormorant + Manrope.
+   ===================================================================== */
+:root {
+  font-family: 'Manrope', 'Segoe UI', system-ui, sans-serif;
+  --serif: 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif;
+}
+body {
+  font-family: 'Manrope', sans-serif;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1100px 620px at 82% -10%, rgba(201, 168, 106, .07), transparent 62%),
+    radial-gradient(820px 520px at 4% 6%, rgba(182, 90, 69, .045), transparent 58%);
+  background-repeat: no-repeat;
+  background-attachment: scroll;
+}
+@media (hover: hover) and (pointer: fine) {
+  body { background-attachment: fixed; }
+}
+.brand, h1, h2, .sidebar-bottom strong, .login-card h1, .guide h3 {
+  font-family: var(--serif);
+  font-weight: 500;
+  letter-spacing: -.02em;
+}
+.brand { font-size: 34px; line-height: 1; }
+.brand span {
+  font-family: 'Manrope', sans-serif; font-weight: 700;
+  letter-spacing: .24em; color: var(--gold); white-space: nowrap;
+  font-size: 7.5px;
+}
+h1 { font-size: clamp(38px, 4vw, 54px); line-height: 1.02; font-weight: 500; }
+h2 { font-weight: 500; }
+.eyebrow { letter-spacing: .26em; font-size: 9.5px; }
+
+/* Keep the page heading and its controls from crushing each other */
+main > header { gap: 20px; flex-wrap: wrap; }
+main > header > div:first-child { min-width: 0; }
+main > header h1 { white-space: nowrap; }
+@media (max-width: 1180px) {
+  main > header { flex-direction: column; align-items: flex-start; gap: 18px; }
+  .header-controls { justify-content: flex-start; }
+}
+
+/* Sidebar */
+.sidebar {
+  background: linear-gradient(180deg, #161210 0%, #100d0c 100%);
+  border-right: 1px solid rgba(201, 168, 106, .18);
+}
+.nav {
+  border-radius: 3px;
+  transition: background .2s ease, color .2s ease;
+}
+.nav.active {
+  background: linear-gradient(90deg, rgba(201, 168, 106, .16), rgba(201, 168, 106, .03));
+  color: var(--gold-soft);
+  box-shadow: inset 2px 0 var(--gold);
+}
+.venue .dot { box-shadow: 0 0 0 3px rgba(201, 168, 106, .12); }
+
+/* Buttons follow the website's small-caps gold treatment */
+.primary, .demo-banner button {
+  background: linear-gradient(135deg, #d8bb82, var(--gold));
+  color: #14100d;
+  border-radius: 2px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  padding: 12px 17px;
+  transition: transform .22s ease, background .22s ease, box-shadow .22s ease;
+  box-shadow: 0 12px 26px rgba(201, 168, 106, .12);
+}
+.primary:hover, .demo-banner button:hover {
+  background: linear-gradient(135deg, #e8d2a4, #d4b67c);
+  transform: translateY(-1px);
+}
+.secondary {
+  border-radius: 2px;
+  border-color: rgba(255, 255, 255, .16);
+  color: var(--ink);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  padding: 11px 14px;
+  transition: border-color .2s ease, color .2s ease, background .2s ease;
+}
+.secondary:hover {
+  border-color: var(--gold);
+  color: var(--gold-soft);
+  background: rgba(201, 168, 106, .06);
+}
+.danger {
+  background: #8f4636;
+  border-radius: 2px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.danger:hover { background: #a2503e; }
+
+/* Panels, cards and summaries */
+.stats article, .card, .guide, .host-panel, .activity-panel, .pickup-service,
+.demo-banner, .request-alert-banner {
+  background: linear-gradient(180deg, rgba(28, 24, 22, .9), rgba(18, 15, 13, .96));
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .18);
+}
+.stats strong {
+  font-family: var(--serif);
+  font-size: 40px;
+  font-weight: 500;
+  color: var(--gold-soft);
+  letter-spacing: -.02em;
+}
+.card { transition: border-color .2s ease, transform .2s ease; }
+.card:hover { border-color: var(--gold-line); }
+.request-alert-banner { border-left: 2px solid var(--gold); }
+
+/* Form fields */
+input:not([type="checkbox"]):not([type="radio"]), select, textarea {
+  background: #141110;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-family: inherit;
+}
+input:not([type="checkbox"]):not([type="radio"]):focus,
+select:focus, textarea:focus {
+  outline: 1px solid var(--gold);
+  outline-offset: 2px;
+  border-color: var(--gold-line);
+}
+:focus-visible { outline-color: var(--gold); }
+
+/* Dialogs and notifications */
+dialog {
+  border-radius: 6px;
+  border: 1px solid var(--gold-line);
+}
+dialog::backdrop { background: rgba(8, 6, 5, .72); }
+dialog h2 { font-family: var(--serif); font-weight: 500; }
+dialog .eyebrow { color: var(--gold); }
+#notice { border-radius: 3px; border-color: var(--gold-line); }
+
+/* Callouts */
+.guide hr { border-top-color: var(--gold-line); }
+.guide-note { border-left: 2px solid var(--gold); }
+.activity-legend i, .guide b { color: var(--gold); }
+.badge { border-radius: 3px; letter-spacing: .06em; }
+
+/* Sign-in shares the landing hero's warm glow */
+.login-page {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(900px 560px at 76% -12%, rgba(201, 168, 106, .1), transparent 62%),
+    radial-gradient(720px 480px at 6% 8%, rgba(182, 90, 69, .06), transparent 58%);
+  background-repeat: no-repeat;
+}
+.login-card {
+  background: linear-gradient(180deg, rgba(32, 27, 24, .96), rgba(18, 15, 13, .98));
+  border: 1px solid rgba(201, 168, 106, .22);
+  border-radius: 6px;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, .45);
+  padding: 40px;
+}
+.login-card h1 { font-size: 44px; }
+.login-card input { border-radius: 3px; }
+.login-card .primary { width: 100%; margin-top: 14px; }
+
+/* Hidden stays hidden even when a component sets its own display. */
+[hidden] { display: none !important; }
+
+/* Slightly airier operational copy to match the website */
+.note, .meta { font-size: 11.5px; }
+.subtitle { font-size: 12.5px; }

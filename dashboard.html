@@ -51,10 +51,12 @@
         <div class="host-bar-left">
           <button type="button" class="host-icon" id="host-exit" aria-label="Back to service desk" title="Back to service desk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
           <div class="host-guest-total" title="Guests expected today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.5-3.2 2.7-5 5.5-5s5 1.8 5.5 5"/><path d="M16 5.5a2.7 2.7 0 010 5.2M17.5 14.3c2 .6 3.2 2.2 3.5 4.7"/></svg><b id="host-guest-count">0</b></div>
+          <h2 class="sr-only" id="host-heading">Host stand</h2>
+        </div>
+        <div class="host-bar-center">
           <div class="host-date-nav" aria-label="Service date">
-            <button type="button" class="host-icon host-icon-mini" disabled aria-hidden="true">‹</button>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M8 3.5v4M16 3.5v4M4 10h16"/></svg>
             <span id="host-date-label">Today</span>
-            <button type="button" class="host-icon host-icon-mini" disabled aria-hidden="true">›</button>
           </div>
           <span class="host-live-dot" aria-hidden="true"></span>
           <select id="host-service-filter" class="host-service-select" aria-label="Timeline service period">
@@ -62,7 +64,6 @@
             <option value="lunch">Lunch</option>
             <option value="dinner">Dinner</option>
           </select>
-          <h2 class="sr-only" id="host-heading">Host stand</h2>
         </div>
         <div class="host-bar-right">
           <button type="button" class="host-icon" id="host-timeline-toggle" aria-pressed="false" aria-label="Show reservation timeline" title="Reservation timeline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
@@ -107,20 +108,20 @@
           <div id="host-zones" class="host-zones"></div>
           <div class="host-zoom" role="group" aria-label="Floor zoom">
             <button type="button" class="host-zoom-btn" data-zoom-out aria-label="Zoom out">-</button>
-            <span id="host-zoom-level" class="host-zoom-level">100%</span>
+            <span id="host-zoom-level" class="host-zoom-level" aria-live="polite">100%</span>
             <button type="button" class="host-zoom-btn" data-zoom-in aria-label="Zoom in">+</button>
             <button type="button" class="host-zoom-main" data-zoom-reset>Main</button>
           </div>
           <p class="host-floor-note">Tap any table to seat a party, mark it dirty or clean, move a party, or finish a visit. Placeholder layout · replace names, seats, shapes and zones under Edit floor.</p>
           <section id="host-timeline-panel" class="host-timeline-panel" aria-labelledby="host-timeline-heading" hidden>
-            <div class="host-panel-head"><h3 id="host-timeline-heading">Reservation timeline</h3><span class="note">Confirmed, arrived and seated · Calgary time</span></div>
+            <div class="host-panel-head"><div><h3 id="host-timeline-heading">Reservation timeline</h3><p class="note">Confirmed, arrived and seated · Calgary time</p></div><button type="button" class="host-icon host-icon-mini" data-close-timeline aria-label="Close timeline" title="Close timeline">×</button></div>
             <div id="host-timeline" class="host-timeline"></div>
           </section>
           <p id="host-message" class="host-message" role="status" aria-live="polite"></p>
           <div id="host-seat" class="host-seat-bar"></div>
           <div id="host-table-detail" class="host-detail" hidden>
             <button type="button" class="host-detail-backdrop" data-close-detail aria-label="Close table details"></button>
-            <aside class="host-detail-card" role="dialog" aria-labelledby="host-detail-title">
+            <aside class="host-detail-card" role="dialog" aria-modal="true" aria-labelledby="host-detail-title">
               <button type="button" class="host-detail-close" data-close-detail aria-label="Close table details">×</button>
               <div id="host-detail-body"></div>
             </aside>

@@ -19,6 +19,7 @@
   let timelineOpen = false;
   let serviceFilter = "all";
   let detailId = null;
+  let detailReturnFocus = null;
   let floorZoom = 1;
   const collapsedRails = new Set();
 
@@ -226,7 +227,8 @@
     if (!snapshot) return;
     const active = snapshot.reservations.filter((r) => ["confirmed", "arrived", "seated"].includes(r.status));
     const waiting = snapshot.waitlist.filter((entry) => entry.status === "waiting");
-    const guests = active.reduce((sum, r) => sum + (r.guests || 0), 0) + waiting.reduce((sum, entry) => sum + (entry.guests || 0), 0);
+    const seatedWalkins = snapshot.waitlist.filter((entry) => entry.status === "seated");
+    const guests = active.reduce((sum, r) => sum + (r.guests || 0), 0) + waiting.reduce((sum, entry) => sum + (entry.guests || 0), 0) + seatedWalkins.reduce((sum, entry) => sum + (entry.guests || 0), 0);
     const guestNode = $("#host-guest-count");
     if (guestNode) guestNode.textContent = guests;
     const dateNode = $("#host-date-label");
@@ -236,7 +238,7 @@
       const service = snapshot.service;
       if (!service.configured) serviceNode.textContent = "Service hours are not configured.";
       else if (service.closed) serviceNode.textContent = "Reservation service is closed today.";
-      else serviceNode.textContent = "Reservation service " + service.open + "–" + service.close + " · " + snapshot.durationMinutes + "-minute turns · Calgary time";
+      else serviceNode.textContent = "Service " + service.open + "–" + service.close + " · " + snapshot.durationMinutes + " min turns · MT";
     }
     const toggle = $("#host-timeline-toggle");
     if (toggle) toggle.setAttribute("aria-pressed", String(timelineOpen));
@@ -318,7 +320,9 @@
     const guests = active.reduce((sum, r) => sum + (r.guests || 0), 0);
     const count = $("#host-party-count");
     if (count) count.textContent = active.length ? active.length + " booked · " + guests + " guests" : "No reservations left to seat";
-    node.innerHTML = active.length ? active.map(reservationRow).join("") : '<p class="rail-empty">No reservations left to seat.</p>';
+    const sort = node.closest(".rail-block")?.querySelector(".rail-sort");
+    if (sort) sort.hidden = !active.length;
+    node.innerHTML = active.length ? active.map(reservationRow).join("") : '<p class="rail-empty">Nothing waiting to be seated.</p>';
   }
 
   function seatedRow(kind, party) {
@@ -340,7 +344,7 @@
     const rows = reservations.map((r) => seatedRow("reservation", r)).concat(walkins.map((entry) => seatedRow("waitlist", entry)));
     const guests = reservations.concat(walkins).reduce((sum, party) => sum + (party.guests || 0), 0);
     const count = $("#host-seated-count");
-    if (count) count.textContent = rows.length ? rows.length + " parties · " + guests + " guests" : "No one seated yet";
+    if (count) count.textContent = rows.length ? rows.length + (rows.length === 1 ? " party · " : " parties · ") + guests + " guests" : "No one seated yet";
     node.innerHTML = rows.length ? rows.join("") : '<p class="rail-empty">No one seated yet.</p>';
   }
 
@@ -354,19 +358,14 @@
     // then let status shading (open/dirty/off) sit on top.
     const zoneTone = " tone-" + toneFor(table.zone + table.name);
     const offset = OFFSETS[index % OFFSETS.length];
-    const quick = table.status === "open"
-      ? '<button type="button" class="table-quick" data-table-dirty="' + esc(table.id) + '" aria-label="Mark table ' + esc(table.name) + ' dirty" title="Mark dirty"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18.5" cy="12" r="1.5"/></svg></button>'
-      : table.status === "dirty"
-        ? '<button type="button" class="table-quick clean" data-table-clean="' + esc(table.id) + '" aria-label="Mark table ' + esc(table.name) + ' clean" title="Mark clean"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg></button>'
-        : "";
     const seats = '<span class="table-seats" title="' + esc(table.seats) + ' seats"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3"/><path d="M6.5 21c.4-4 2.7-6.2 5.5-6.2s5.1 2.2 5.5 6.2"/></svg>' + esc(table.seats) + "</span>";
     const guestBadge = seated ? '<span class="table-guests" title="' + esc(party.guests) + ' guests">' + esc(party.guests) + "</span>" : "";
     const noteDot = seated && party.note ? '<span class="table-note" title="Guest note">' + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6a3 3 0 014 4l-7 7a4.5 4.5 0 01-6.5-6.5l7-7"/></svg>' + "</span>" : "";
     const content = seated
       ? seats + guestBadge + noteDot + '<strong class="table-name">' + esc(table.name) + '</strong><span class="table-party">' + esc(firstName(party.name)) + '</span><span class="table-timer ' + turnClass(party) + '">' + esc(turnText(party)) + "</span>"
-      : seats + '<strong class="table-name">' + esc(table.name) + '</strong><span class="table-meta">' + esc(table.status === "dirty" ? "Clean" : table.status === "inactive" ? "Off" : "Open") + "</span>";
+      : seats + '<strong class="table-name">' + esc(table.name) + '</strong><span class="table-meta">' + esc(table.status === "dirty" ? "Dirty" : table.status === "inactive" ? "Off" : "Open") + "</span>";
     const label = seated ? table.name + ", " + table.seats + " seats, " + party.name + " seated" : table.name + ", " + table.seats + " seats, " + table.status;
-    return '<div class="table-wrap" style="--offset:' + offset + 'px">' + quick + '<article class="host-table ' + shape + " " + size + zoneTone + " status-" + esc(table.status) + selectedClass + '" data-table-id="' + esc(table.id) + '" data-status="' + esc(table.status) + '" tabindex="0" aria-label="' + esc(label) + '">' + content + "</article></div>";
+    return '<div class="table-wrap" style="--offset:' + offset + 'px"><article class="host-table ' + shape + " " + size + zoneTone + " status-" + esc(table.status) + selectedClass + '" data-table-id="' + esc(table.id) + '" data-status="' + esc(table.status) + '" tabindex="0" aria-label="' + esc(label) + '">' + content + "</article></div>";
   }
 
   function renderFloor() {
@@ -397,18 +396,29 @@
     const node = $("#host-seat");
     if (!node) return;
     const party = selectedParty();
+    const stand = $("#host-stand");
+    node.classList.toggle("is-empty", !party);
+    if (stand) stand.classList.toggle("has-dock", Boolean(party));
+    const syncDockHeight = () => {
+      if (!stand) return;
+      if (!party) { stand.style.removeProperty("--hs-dock-h"); return; }
+      const height = node.offsetHeight;
+      if (height) stand.style.setProperty("--hs-dock-h", height + "px");
+    };
     const note = $("#host-rail-selected");
     if (note) {
       if (party) {
         const detail = party.kind === "waitlist" ? "Walk-in · " + party.guests + " guests" : clockTime(party.time) + " · " + party.guests + " guests";
         note.innerHTML = "<strong>" + esc(party.name) + "</strong>" + esc(detail);
       } else {
-        note.textContent = "Select a party to begin";
+        const s = snapshot.summary;
+        note.textContent = "Select a party · " + s.openTables + " open";
       }
     }
     if (!party) {
       const s = snapshot.summary;
       node.innerHTML = '<div class="seat-empty"><span class="seat-empty-mark" aria-hidden="true">⌖</span><div><strong>Seat a party</strong><p>Select a reservation or waitlist chip, then tap open tables. Drag a party onto a table to seat them faster.</p></div><span class="seat-empty-summary">' + esc(s.openTables) + " open · " + esc(s.seatedParties) + " seated · " + esc(s.dirtyTables) + " dirty</span></div>";
+      requestAnimationFrame(syncDockHeight);
       return;
     }
     const seats = selectedSeats();
@@ -434,6 +444,7 @@
     node.innerHTML = '<div class="seat-party"><span class="seat-avatar tone-' + toneFor(party.id) + '">' + esc(party.guests) + '</span><div class="seat-party-info"><strong>' + esc(party.name) + "</strong><span>" + esc(meta) + "</span></div></div>" +
       '<div class="seat-selection"><div class="seat-chips">' + tableSelectionChips() + '</div><p class="seat-capacity ' + (ready ? "ok" : seats ? "short" : "") + '">' + esc(capacity) + "</p></div>" +
       quote + '<div class="seat-controls">' + controls + "</div>";
+    requestAnimationFrame(syncDockHeight);
   }
 
   function tableStatusLabel(table) {
@@ -452,14 +463,28 @@
     const panel = $("#host-table-detail");
     const body = $("#host-detail-body");
     if (!panel || !body) return;
+    const wasHidden = panel.hidden;
     const table = detailId && snapshot ? tableById(detailId) : null;
     if (!table) {
       detailId = null;
       panel.hidden = true;
       body.innerHTML = "";
+      if (!wasHidden && detailReturnFocus) {
+        const target = document.querySelector('[data-table-id="' + detailReturnFocus + '"]');
+        detailReturnFocus = null;
+        if (target) {
+          try { target.focus({ preventScroll: true }); } catch { target.focus(); }
+        }
+      }
       return;
     }
     panel.hidden = false;
+    if (wasHidden) {
+      const close = panel.querySelector(".host-detail-close");
+      if (close) setTimeout(() => {
+        try { close.focus({ preventScroll: true }); } catch { close.focus(); }
+      }, 0);
+    }
     const seated = table.status === "seated" && table.party;
     const party = partyByRef(selected);
     const rows = [];
@@ -497,6 +522,12 @@
   }
 
   function render() {
+    const rail = document.querySelector(".host-rail");
+    const stage = document.querySelector(".host-stage");
+    const railTop = rail ? rail.scrollTop : 0;
+    const stageTop = stage ? stage.scrollTop : 0;
+    const pageTop = window.scrollY;
+    const focusKey = focusKeyFor(document.activeElement);
     renderTop();
     renderTimeline();
     renderWaitlist();
@@ -506,8 +537,41 @@
     renderSeatPanel();
     renderTableDetail();
     applyZoom();
+    if (rail) rail.scrollTop = railTop;
+    if (stage) stage.scrollTop = stageTop;
+    if (window.scrollY !== pageTop) window.scrollTo(0, pageTop);
+    restoreFocus(focusKey);
+    syncBusy();
+  }
+
+  function syncBusy() {
     const stand = $("#host-stand");
-    if (stand) stand.classList.toggle("is-busy", busy || loading);
+    if (!stand) return;
+    stand.classList.toggle("is-busy", busy || loading);
+    stand.setAttribute("aria-busy", busy || loading ? "true" : "false");
+  }
+
+  // A full re-render replaces every node, so remember where the host was
+  // working and put them back there instead of jumping to the top.
+  function focusKeyFor(node) {
+    if (!node || !node.closest || !node.closest("#host-stand")) return null;
+    const table = node.closest("[data-table-id]");
+    if (table) return { table: table.dataset.tableId };
+    const party = node.closest("[data-select-party]");
+    if (party) return { kind: party.dataset.kind, id: party.dataset.id };
+    if (node.id) return { id: node.id };
+    return null;
+  }
+
+  function restoreFocus(key) {
+    if (!key) return;
+    let node = null;
+    if (key.table) node = document.querySelector('[data-table-id="' + key.table + '"]');
+    else if (key.kind) node = document.querySelector('[data-select-party][data-kind="' + key.kind + '"][data-id="' + key.id + '"]');
+    else if (key.id) node = document.getElementById(key.id);
+    if (node && typeof node.focus === "function") {
+      try { node.focus({ preventScroll: true }); } catch { node.focus(); }
+    }
   }
 
   function applyZoom() {
@@ -525,7 +589,7 @@
   async function action(url, body) {
     if (busy) return false;
     busy = true;
-    render();
+    syncBusy();
     try {
       await api(url, { method: "PATCH", body: JSON.stringify(body) });
       await load();
@@ -536,7 +600,7 @@
       return false;
     } finally {
       busy = false;
-      render();
+      syncBusy();
     }
   }
 
@@ -711,6 +775,7 @@
     if (target.closest("#host-layout-button")) { openFloorEditor(); return; }
     if (target.closest("#host-add-walkin") || target.closest("#host-rail-add")) { openWalkin(); return; }
     if (target.closest("#host-timeline-toggle")) { timelineOpen = !timelineOpen; renderTop(); renderTimeline(); return; }
+    if (target.closest("[data-close-timeline]")) { timelineOpen = false; renderTop(); return; }
     if (target.closest("[data-zoom-in]")) { setZoom(floorZoom + 0.1); return; }
     if (target.closest("[data-zoom-out]")) { setZoom(floorZoom - 0.1); return; }
     if (target.closest("[data-zoom-reset]")) { setZoom(1); return; }
@@ -732,12 +797,18 @@
       if (!detailId) return;
       const name = tableById(detailId)?.name || "this table";
       if (!window.confirm("Mark " + name + " dirty and out of service until it is cleaned?")) return;
-      if (await action("/api/host/tables/" + encodeURIComponent(detailId), { dirty: true })) message("Table marked dirty.");
+      if (await action("/api/host/tables/" + encodeURIComponent(detailId), { dirty: true })) {
+        message("Table marked dirty.");
+        closeTableDetail();
+      }
       return;
     }
     if (target.closest("[data-detail-clean]")) {
       if (!detailId) return;
-      if (await action("/api/host/tables/" + encodeURIComponent(detailId), { dirty: false })) message("Table marked clean and ready for seating.");
+      if (await action("/api/host/tables/" + encodeURIComponent(detailId), { dirty: false })) {
+        message("Table marked clean and ready for seating.");
+        closeTableDetail();
+      }
       return;
     }
     if (target.closest("[data-detail-toggle]")) {
@@ -821,7 +892,19 @@
     if (table) {
       const record = tableById(table.dataset.tableId);
       if (!record) return;
+      const party = selectedParty();
+      // While a party is selected, tapping an open table grows the party's
+      // table selection instead of interrupting the host with the detail sheet.
+      if (party && party.status !== "pending" && record.status === "open") {
+        if (selectedTables.has(record.id)) selectedTables.delete(record.id);
+        else selectedTables.add(record.id);
+        message("");
+        renderSeatPanel();
+        renderFloor();
+        return;
+      }
       detailId = record.id;
+      detailReturnFocus = record.id;
       render();
     }
   }
@@ -929,15 +1012,18 @@
       load();
     });
     window.addEventListener("service-changed", () => {
-      if (!$("#host-stand").hidden) load();
+      if (!$("#host-stand").hidden && !busy && !selected && !detailId) load();
     });
     window.addEventListener("service-data", (event) => {
       const hostView = event.detail && event.detail.view === "host";
       if (!hostView && detailId) closeTableDetail();
       if (hostView && !snapshot) load();
     });
+    window.addEventListener("resize", () => {
+      if (!$("#host-stand").hidden) renderSeatPanel();
+    });
     setInterval(() => {
-      if (!$("#host-stand").hidden && !busy && !loading && !document.hidden) load();
+      if (!$("#host-stand").hidden && !busy && !loading && !document.hidden && !selected && !detailId) load();
     }, 30000);
   }
 
