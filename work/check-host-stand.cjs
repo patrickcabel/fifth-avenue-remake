@@ -200,6 +200,31 @@ try {
   assert.deepEqual(migrated.host.get().zones, ['Main Floor', 'Tatami']);
   fs.rmSync(migrationDir, { recursive: true, force: true });
 
+  // A guest actually seated on a placeholder table is never displaced.
+  const seatedDir = fs.mkdtempSync(path.join(__dirname, 'store-test-floor-seated-'));
+  fs.writeFileSync(
+    path.join(seatedDir, 'host-state.json'),
+    JSON.stringify({ revision: 0, zones: ['Window'], tables: legacyTables, waitlist: [], updatedAt: null })
+  );
+  const seatedStore = new ServiceStore(path.join(seatedDir, 'requests.json'));
+  seatedStore.records = [{ id: 'RES-SEATED', type: 'reservation', status: 'seated', tableIds: ['TBL-D1'] }];
+  seatedStore.ready();
+  assert.equal(seatedStore.host.get().tables.length, 30);
+  assert.equal(seatedStore.host.get().tables.some((item) => item.id === 'TBL-1'), false);
+  fs.rmSync(seatedDir, { recursive: true, force: true });
+
+  // A stale confirmed booking on an old table must not freeze the floor.
+  const staleDir = fs.mkdtempSync(path.join(__dirname, 'store-test-floor-stale-'));
+  fs.writeFileSync(
+    path.join(staleDir, 'host-state.json'),
+    JSON.stringify({ revision: 0, zones: ['Window'], tables: legacyTables, waitlist: [], updatedAt: null })
+  );
+  const staleStore = new ServiceStore(path.join(staleDir, 'requests.json'));
+  staleStore.records = [{ id: 'RES-STALE', type: 'reservation', status: 'confirmed', tableIds: ['TBL-D1'] }];
+  staleStore.ready();
+  assert.equal(staleStore.host.get().tables.length, 20);
+  fs.rmSync(staleDir, { recursive: true, force: true });
+
   console.log('PASS: host floor layout, table combinations, drag seating model, turn state, waitlist, persistence and capacity');
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });
