@@ -112,7 +112,7 @@
             <button type="button" class="host-zoom-btn" data-zoom-in aria-label="Zoom in">+</button>
             <button type="button" class="host-zoom-main" data-zoom-reset>Main</button>
           </div>
-          <p class="host-floor-note">Tap any table to seat a party, mark it dirty or clean, move a party, or finish a visit. Placeholder layout · replace names, seats, shapes and zones under Edit floor.</p>
+          <p class="host-floor-note">Tap any table to seat a party, mark it dirty or clean, move a party, or finish a visit. Rename tables, seats, shapes and zones under Edit floor.</p>
           <section id="host-timeline-panel" class="host-timeline-panel" aria-labelledby="host-timeline-heading" hidden>
             <div class="host-panel-head"><div><h3 id="host-timeline-heading">Reservation timeline</h3><p class="note">Confirmed, arrived and seated · Calgary time</p></div><button type="button" class="host-icon host-icon-mini" data-close-timeline aria-label="Close timeline" title="Close timeline">×</button></div>
             <div id="host-timeline" class="host-timeline"></div>
@@ -236,8 +236,8 @@
     <form id="floor-form">
       <p class="eyebrow">FRONT OF HOUSE / FLOOR PLAN</p>
       <h2 id="floor-heading">Edit floor</h2>
-      <p class="note">Placeholder inventory. Replace these names, seat counts and zones with the real restaurant layout. Removing an occupied table is blocked.</p>
-      <label>Zones, separated by commas<input id="floor-zones" value="Window, Dining Room, Bar, Patio, Private" autocomplete="off"></label>
+      <p class="note">Seat counts, names and zones follow the hand-drawn floor plan. Edit them to match the restaurant; removing an occupied table is blocked.</p>
+      <label>Zones, separated by commas<input id="floor-zones" value="Main Floor, Tatami" autocomplete="off"></label>
       <div class="host-panel-head"><h3>Tables</h3><span id="floor-table-count" class="note"></span></div>
       <div id="floor-tables" class="floor-tables"></div>
       <button id="floor-add-table" type="button" class="secondary">+ Add table</button>
