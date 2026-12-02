@@ -1,10 +1,13 @@
-/* OpenTable-style host stand: floor map, seating, turns and walk-in waitlist. */
+/* OpenTable-style host stand: dark floor plan, waitlist, turns and seating. */
 (() => {
   "use strict";
 
   const $ = (selector) => document.querySelector(selector);
   const esc = (value) => String(value === undefined || value === null ? "" : value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const seatsText = (count) => count + (count === 1 ? " seat" : " seats");
+  const TONES = ["plum", "green", "blue", "orange", "pink", "teal", "gold", "indigo"];
+  const SHAPES = ["auto", "round", "hex", "square", "booth"];
+  const SHAPE_LABELS = { auto: "Auto", round: "Round", hex: "Hexagon", square: "Square", booth: "Booth" };
+  const OFFSETS = [0, 14, 4, 22, 8, 18, 2, 12];
   let snapshot = null;
   let loading = false;
   let busy = false;
@@ -13,21 +16,86 @@
   let dragPayload = null;
   let messageTimer = null;
   let floorDraft = null;
+  let timelineOpen = false;
+  let serviceFilter = "all";
+  let detailId = null;
+  let floorZoom = 1;
+  const collapsedRails = new Set();
 
   function message(text) {
     const node = $("#host-message");
-    if (!node) return;
-    node.textContent = text || "";
+    const detail = $("#host-detail-error");
+    if (node) node.textContent = text || "";
+    if (detail) detail.textContent = text || "";
     clearTimeout(messageTimer);
-    if (text) messageTimer = setTimeout(() => { node.textContent = ""; }, 7000);
+    if (text) messageTimer = setTimeout(() => {
+      if (node) node.textContent = "";
+      const current = $("#host-detail-error");
+      if (current) current.textContent = "";
+    }, 7000);
+  }
+
+  // Older iPads lack AbortSignal.timeout; keep requests bounded without it.
+  function fetchWithTimeout(url, options = {}, ms = 10000) {
+    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+      return fetch(url, { ...options, signal: AbortSignal.timeout(ms) });
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+    return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
+  }
+
+  function openDialog(node) {
+    if (!node) return;
+    if (typeof node.showModal === "function") node.showModal();
+    else node.setAttribute("open", "");
+  }
+
+  function closeDialog(node) {
+    if (!node) return;
+    if (typeof node.close === "function") node.close();
+    else node.removeAttribute("open");
   }
 
   async function api(url, options = {}) {
-    const response = await fetch(url, { ...options, signal: AbortSignal.timeout(10000), headers: { "Content-Type": "application/json" } });
+    let response;
+    try {
+      response = await fetchWithTimeout(url, { ...options, headers: { "Content-Type": "application/json" } });
+    } catch (error) {
+      throw Error(error && error.name === "AbortError"
+        ? "The host stand is taking too long to answer. Tap refresh to try again."
+        : "Cannot reach the restaurant server. Check the Wi-Fi and tap refresh.");
+    }
     if (response.status === 401) { location.replace("/login.html"); throw Error("Staff sign-in required."); }
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw Error(body.error || "The host stand could not save that change.");
     return body;
+  }
+
+  function hash(value) {
+    let result = 0;
+    const text = String(value);
+    for (let index = 0; index < text.length; index++) result = (result * 31 + text.charCodeAt(index)) | 0;
+    return Math.abs(result);
+  }
+
+  function toneFor(value) {
+    return TONES[hash(value) % TONES.length];
+  }
+
+  function shapeFor(table) {
+    if (table.shape && table.shape !== "auto") return table.shape;
+    const seats = Number(table.seats) || 2;
+    if (seats >= 6) return "booth";
+    if (seats <= 2) return ["round", "hex"][hash(table.id) % 2];
+    return ["square", "oct", "booth"][hash(table.id) % 3];
+  }
+
+  function sizeFor(seats) {
+    if (seats >= 8) return "size-xl";
+    if (seats >= 5) return "size-lg";
+    if (seats >= 3) return "size-md";
+    return "size-sm";
   }
 
   function localToday() {
@@ -39,28 +107,63 @@
     return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Edmonton", hour: "numeric", minute: "2-digit" }).format(Number(ms));
   }
 
+  function clockTime(value) {
+    if (!/^\d{2}:\d{2}$/.test(value || "")) return value || "";
+    const [hour, minute] = value.split(":").map(Number);
+    const suffix = hour < 12 ? "am" : "pm";
+    const shown = hour % 12 || 12;
+    return shown + ":" + String(minute).padStart(2, "0") + " " + suffix;
+  }
+
   function dateText(date) {
     const parsed = new Date(date + "T12:00:00Z");
     if (!Number.isFinite(parsed.getTime())) return date;
-    return new Intl.DateTimeFormat("en-CA", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" }).format(parsed);
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(parsed);
+  }
+
+  function waitLabel(minutes) {
+    const value = Number(minutes) || 0;
+    if (value < 1) return "Now";
+    if (value >= 60) {
+      const hours = Math.floor(value / 60);
+      const rest = value % 60;
+      return hours + "h" + (rest ? " " + rest : "");
+    }
+    return value + "m";
+  }
+
+  function firstName(name) {
+    return String(name || "").trim().split(/\s+/)[0] || "";
   }
 
   function partyByRef(ref) {
     if (!snapshot || !ref) return null;
-    if (ref.kind === "reservation") return snapshot.reservations.find((r) => r.id === ref.id) || null;
-    return snapshot.waitlist.find((entry) => entry.id === ref.id) || null;
+    if (ref.kind === "reservation") {
+      const record = snapshot.reservations.find((r) => r.id === ref.id);
+      return record ? { ...record, kind: "reservation" } : null;
+    }
+    const entry = snapshot.waitlist.find((item) => item.id === ref.id);
+    return entry ? { ...entry, kind: "waitlist" } : null;
   }
 
   function tableById(id) {
     return snapshot ? snapshot.tables.find((table) => table.id === id) || null : null;
   }
 
+  function partyById(id) {
+    return snapshot ? snapshot.reservations.find((r) => r.id === id) || null : null;
+  }
+
+  function waitlistById(id) {
+    return snapshot ? snapshot.waitlist.find((entry) => entry.id === id) || null : null;
+  }
+
   function turnText(party) {
     if (!party || !Number.isFinite(Number(party.minutesLeft))) return "";
     const minutes = Number(party.minutesLeft);
-    if (minutes < 0) return Math.abs(minutes) + " min over";
-    if (minutes === 0) return "Turn due now";
-    return minutes + " min left";
+    if (minutes < 0) return Math.abs(minutes) + "m over";
+    if (minutes === 0) return "Turn due";
+    return minutes + "m left";
   }
 
   function turnClass(party) {
@@ -88,7 +191,7 @@
 
   function pruneSelection() {
     const party = selectedParty();
-    if (selected && (!party || !["pending", "confirmed", "arrived", "seated"].includes(party.status))) { resetSelection(); return; }
+    if (selected && (!party || !["pending", "confirmed", "arrived", "seated", "waiting"].includes(party.status))) { resetSelection(); return; }
     if (party) selected.mode = party.status === "seated" ? "move" : "seat";
     if (!snapshot) { resetSelection(); return; }
     for (const id of [...selectedTables]) {
@@ -114,44 +217,36 @@
     }
   }
 
-  function renderSummary() {
-    const node = $("#host-summary");
-    if (!node) return;
-    if (!snapshot) {
-      node.innerHTML = '<p class="note">Loading today’s floor…</p>';
-      return;
+  function renderTop() {
+    if (!snapshot) return;
+    const active = snapshot.reservations.filter((r) => ["confirmed", "arrived", "seated"].includes(r.status));
+    const waiting = snapshot.waitlist.filter((entry) => entry.status === "waiting");
+    const guests = active.reduce((sum, r) => sum + (r.guests || 0), 0) + waiting.reduce((sum, entry) => sum + (entry.guests || 0), 0);
+    const guestNode = $("#host-guest-count");
+    if (guestNode) guestNode.textContent = guests;
+    const dateNode = $("#host-date-label");
+    if (dateNode) dateNode.textContent = (snapshot.isToday ? "Today · " : "") + dateText(snapshot.date);
+    const serviceNode = $("#host-service");
+    if (serviceNode) {
+      const service = snapshot.service;
+      if (!service.configured) serviceNode.textContent = "Service hours are not configured.";
+      else if (service.closed) serviceNode.textContent = "Reservation service is closed today.";
+      else serviceNode.textContent = "Reservation service " + service.open + "–" + service.close + " · " + snapshot.durationMinutes + "-minute turns · Calgary time";
     }
-    const s = snapshot.summary;
-    const chips = [
-      ["Open tables", s.openTables],
-      ["Seated parties", s.seatedParties],
-      ["Guests seated", s.guestsSeated],
-      ["Waiting walk-ins", s.waiting + (s.waitingGuests ? " · " + s.waitingGuests + " guests" : "")],
-      ["Confirmed", s.confirmed],
-      ["Arrived", s.arrived],
-      ["Dirty tables", s.dirtyTables],
-    ];
-    node.innerHTML = chips.map(([label, value]) => '<div><strong>' + esc(value) + '</strong><span>' + esc(label) + '</span></div>').join("");
-  }
-
-  function renderService() {
-    const node = $("#host-service");
-    if (!node) return;
-    if (!snapshot) { node.textContent = "Today’s service"; return; }
-    const service = snapshot.service;
-    let status;
-    if (!service.configured) status = "Service hours are not configured.";
-    else if (service.closed) status = "Reservation service is closed today.";
-    else status = "Reservation service " + service.open + "–" + service.close + " · tables held for " + snapshot.durationMinutes + " minutes";
-    node.textContent = dateText(snapshot.date) + " · " + status + " · Calgary time";
+    const toggle = $("#host-timeline-toggle");
+    if (toggle) toggle.setAttribute("aria-pressed", String(timelineOpen));
+    const panel = $("#host-timeline-panel");
+    if (panel) panel.hidden = !timelineOpen;
   }
 
   function renderTimeline() {
     const node = $("#host-timeline");
     if (!node || !snapshot) return;
-    const reservations = snapshot.reservations.filter((r) => ["confirmed", "arrived", "seated"].includes(r.status));
+    let reservations = snapshot.reservations.filter((r) => ["confirmed", "arrived", "seated"].includes(r.status));
+    if (serviceFilter === "lunch") reservations = reservations.filter((r) => Number(String(r.time).slice(0, 2)) < 16);
+    if (serviceFilter === "dinner") reservations = reservations.filter((r) => Number(String(r.time).slice(0, 2)) >= 16);
     if (!reservations.length) {
-      node.innerHTML = '<p class="note">No confirmed reservations on this service day yet.</p>';
+      node.innerHTML = '<p class="note">No reservations in this service period.</p>';
       return;
     }
     const service = snapshot.service;
@@ -163,116 +258,133 @@
       const parties = reservations.filter((r) => Number(String(r.time).slice(0, 2)) === hour);
       const blocks = parties.map((r) => {
         const status = r.status === "seated" ? "seated" : r.status === "arrived" ? "arrived" : r.lateMinutes ? "late" : "confirmed";
-        return '<button type="button" class="host-slot ' + status + '" data-select-party data-kind="reservation" data-id="' + esc(r.id) + '" title="' + esc(r.name + " · " + r.guests + " guests") + '"><b>' + esc(r.time) + '</b><span>' + esc(r.name) + '</span><small>' + esc(r.guests) + ' guests' + (r.status === "seated" && r.assignedTables.length ? " · " + esc(r.assignedTables.join(" + ")) : "") + (r.lateMinutes ? " · " + esc(r.lateMinutes) + " min late" : "") + '</small></button>';
+        return '<button type="button" class="host-slot ' + status + '" data-select-party data-kind="reservation" data-id="' + esc(r.id) + '" title="' + esc(r.name + " · " + r.guests + " guests") + '"><b>' + esc(clockTime(r.time)) + '</b><span>' + esc(r.name) + '</span><small>' + esc(r.guests) + ' guests' + (r.status === "seated" && r.assignedTables.length ? " · " + esc(r.assignedTables.join(" + ")) : "") + (r.lateMinutes ? " · " + esc(r.lateMinutes) + " min late" : "") + '</small></button>';
       }).join("");
-      rows.push('<div class="host-timeline-row"><span class="host-timeline-hour">' + label + '</span><div class="host-timeline-slots">' + (blocks || '<span class="host-timeline-empty">—</span>') + '</div></div>');
+      rows.push('<div class="host-timeline-row"><span class="host-timeline-hour">' + label + '</span><div class="host-timeline-slots">' + (blocks || '<span class="host-timeline-empty">—</span>') + "</div></div>");
     }
     node.innerHTML = rows.join("");
   }
 
-  function reservationCard(r) {
-    const isSelected = selected && selected.kind === "reservation" && selected.id === r.id;
-    const pending = r.status === "pending";
-    const seated = r.status === "seated";
-    const late = r.lateMinutes ? '<span class="host-flag">' + esc(r.lateMinutes) + " min late</span>" : "";
-    const actions = [];
-    if (pending) actions.push('<span class="host-hint">Confirm on the service desk first</span>');
-    else if (seated) actions.push('<span class="host-timer ' + turnClass(r) + '">' + esc(turnText(r)) + "</span>");
-    else {
-      if (r.status === "confirmed") actions.push('<button type="button" class="host-mini" data-arrive-id="' + esc(r.id) + '">Mark arrived</button>');
-      actions.push('<button type="button" class="host-mini primary-mini" data-select-party data-kind="reservation" data-id="' + esc(r.id) + '">' + (isSelected ? "Selected" : "Select") + "</button>");
-    }
-    if (seated) actions.push('<button type="button" class="host-mini" data-select-party data-kind="reservation" data-id="' + esc(r.id) + '">' + (isSelected ? "Moving" : "Move") + "</button>");
-    return '<article class="host-party ' + (isSelected ? "selected " : "") + (seated ? "seated " : "") + (pending ? "pending " : "") + '" draggable="' + (!pending && !seated) + '" data-drag-kind="reservation" data-drag-id="' + esc(r.id) + '">' +
-      '<div class="host-party-top"><span class="host-party-time">' + esc(r.time) + "</span><span class=\"badge " + esc(r.status) + '">' + esc(r.status) + "</span></div>" +
-      '<h4>' + esc(r.name) + "</h4>" +
-      '<p class="host-party-meta">' + esc(r.guests) + " guests · " + esc(r.phone) + (r.tableCount > 1 ? " · " + esc(r.tableCount) + " tables booked" : "") + "</p>" +
-      (seated && r.assignedTables.length ? '<p class="host-party-meta">' + esc(r.assignedTables.join(" + ")) + "</p>" : "") +
-      (r.status === "arrived" && r.waitMinutes ? '<p class="host-party-meta">Waiting ' + esc(r.waitMinutes) + " min</p>" : "") +
-      late +
-      '<div class="host-party-actions">' + actions.join("") + "</div></article>";
+  function waitChip(entry) {
+    const isSelected = selected && selected.kind === "waitlist" && selected.id === entry.id;
+    return '<button type="button" class="wait-chip tone-' + toneFor(entry.id) + (isSelected ? " selected" : "") + '" data-select-party data-kind="waitlist" data-id="' + esc(entry.id) + '" draggable="true" data-drag-kind="waitlist" data-drag-id="' + esc(entry.id) + '" title="' + esc(entry.name + " · " + entry.guests + " guests · quoted " + waitLabel(entry.quotedMinutes)) + '"><b>' + esc(waitLabel(entry.quotedMinutes)) + '</b><span>' + esc(entry.guests) + "</span></button>";
   }
 
-  function waitlistCard(entry) {
-    const isSelected = selected && selected.kind === "waitlist" && selected.id === entry.id;
-    const seated = entry.status === "seated";
-    return '<article class="host-party ' + (isSelected ? "selected " : "") + (seated ? "seated " : "") + '" draggable="' + !seated + '" data-drag-kind="waitlist" data-drag-id="' + esc(entry.id) + '">' +
-      '<div class="host-party-top"><span class="host-party-time">' + esc(entry.createdAt ? timeText(entry.createdAt) : "") + "</span><span class=\"host-flag\">" + (seated ? "Seated" : "Waited " + esc(entry.waitedMinutes) + " min") + "</span></div>" +
-      '<h4>' + esc(entry.name) + "</h4>" +
-      '<p class="host-party-meta">' + esc(entry.guests) + " guests · " + esc(entry.phone) + "</p>" +
-      (seated
-        ? '<p class="host-party-meta">' + esc((entry.assignedTables || []).join(" + ")) + " · " + esc(turnText(entry)) + "</p>"
-        : '<label class="host-quote">Quote <input type="number" min="0" max="180" step="5" value="' + esc(entry.quotedMinutes) + '" data-quote-id="' + esc(entry.id) + '" data-revision="' + esc(entry.revision) + '"> min</label>') +
-      '<div class="host-party-actions">' +
-      (seated
-        ? '<button type="button" class="host-mini" data-select-party data-kind="waitlist" data-id="' + esc(entry.id) + '">' + (isSelected ? "Moving" : "Move") + "</button>"
-        : '<button type="button" class="host-mini" data-select-party data-kind="waitlist" data-id="' + esc(entry.id) + '">' + (isSelected ? "Selected" : "Select") + '</button><button type="button" class="host-mini" data-remove-id="' + esc(entry.id) + '" data-revision="' + esc(entry.revision) + '">Remove</button>') +
-      "</div></article>";
+  function renderWaitlist() {
+    if (!snapshot) return;
+    const waiting = snapshot.waitlist.filter((entry) => entry.status === "waiting");
+    const guests = waiting.reduce((sum, entry) => sum + (entry.guests || 0), 0);
+    const count = $("#host-waitlist-count");
+    if (count) count.textContent = waiting.length ? waiting.length + " waiting · " + guests + " guests" : "No walk-ins waiting";
+    const chips = $("#host-waitlist-chips");
+    if (chips) chips.innerHTML = waiting.map(waitChip).join("");
+    const hint = $("#host-waitlist");
+    if (hint) {
+      const chosen = selected && selected.kind === "waitlist" && waiting.some((entry) => entry.id === selected.id);
+      hint.textContent = waiting.length ? (chosen ? "Use the bar below to quote, seat or remove this walk-in." : "Select a wait time to quote, seat or remove a walk-in.") : "Add a walk-in to start the waitlist.";
+    }
+  }
+
+  function tableChips(party) {
+    return (party.assignedTables || []).map((name) => '<span class="table-chip tone-' + toneFor(name) + '">' + esc(name) + "</span>").join("");
+  }
+
+  function reservationRow(r) {
+    const isSelected = selected && selected.kind === "reservation" && selected.id === r.id;
+    const seated = r.status === "seated";
+    const tone = toneFor(r.id);
+    const flags = [];
+    if (r.lateMinutes) flags.push('<span class="flag late">' + esc(r.lateMinutes) + " min late</span>");
+    if (r.status === "arrived" && r.waitMinutes) flags.push('<span class="flag">Waited ' + esc(r.waitMinutes) + " min</span>");
+    if (r.tableCount > 1) flags.push('<span class="flag">' + esc(r.tableCount) + " tables</span>");
+    const status = seated ? turnText(r) : r.status === "pending" ? "Pending" : r.status === "arrived" ? "Arrived" : "Confirmed";
+    const arrive = r.status === "confirmed" ? '<button type="button" class="rail-action" data-arrive-id="' + esc(r.id) + '" aria-label="Mark ' + esc(r.name) + ' arrived" title="Mark arrived"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg></button>' : "";
+    return '<article class="rail-row tone-' + tone + " status-" + esc(r.status) + (isSelected ? " selected" : "") + '" draggable="' + (r.status !== "pending") + '" data-drag-kind="reservation" data-drag-id="' + esc(r.id) + '" data-select-party data-kind="reservation" data-id="' + esc(r.id) + '" tabindex="0" role="button" aria-label="' + esc(r.name + ", " + r.guests + " guests, " + status) + '">' +
+      '<span class="rail-stripe"></span>' +
+      '<span class="rail-guests" title="' + esc(r.guests) + ' guests">' + esc(r.guests) + "</span>" +
+      '<div class="rail-content"><div class="rail-row-top"><span class="rail-time">' + esc(clockTime(r.time)) + '</span><span class="rail-status">' + esc(status) + '</span></div><h4>' + esc(r.name) + '</h4><div class="rail-meta">' + flags.join("") + tableChips(r) + "</div></div>" +
+      '<div class="rail-actions">' + arrive + "</div></article>";
   }
 
   function renderParties() {
     const node = $("#host-parties");
     if (!node || !snapshot) return;
-    const reservations = snapshot.reservations.filter((r) => ["pending", "confirmed", "arrived"].includes(r.status));
-    const seated = snapshot.reservations.filter((r) => r.status === "seated");
-    node.innerHTML = (reservations.length
-      ? reservations.map(reservationCard).join("")
-      : '<p class="note">No reservations still waiting for a table.</p>') +
-      (seated.length ? '<h4 class="host-subhead">Seated now</h4>' + seated.map(reservationCard).join("") : "");
+    const active = snapshot.reservations.filter((r) => ["pending", "confirmed", "arrived"].includes(r.status));
+    const guests = active.reduce((sum, r) => sum + (r.guests || 0), 0);
     const count = $("#host-party-count");
-    if (count) count.textContent = reservations.length + " booked · " + seated.length + " seated";
+    if (count) count.textContent = active.length ? active.length + " booked · " + guests + " guests" : "No reservations left to seat";
+    node.innerHTML = active.length ? active.map(reservationRow).join("") : '<p class="rail-empty">No reservations left to seat.</p>';
   }
 
-  function renderWaitlist() {
-    const node = $("#host-waitlist");
+  function seatedRow(kind, party) {
+    const isSelected = selected && selected.kind === kind && selected.id === party.id;
+    const chips = tableChips(party);
+    const when = kind === "reservation" ? clockTime(party.time) : timeText(party.createdAt);
+    return '<article class="rail-row status-seated tone-' + toneFor(party.id) + (isSelected ? " selected" : "") + '" data-select-party data-kind="' + esc(kind) + '" data-id="' + esc(party.id) + '" tabindex="0" role="button" aria-label="' + esc(party.name + ", " + party.guests + " guests, seated") + '">' +
+      '<span class="rail-stripe"></span>' +
+      '<span class="rail-guests" title="' + esc(party.guests) + ' guests">' + esc(party.guests) + "</span>" +
+      '<div class="rail-content"><div class="rail-row-top"><span class="rail-time">' + esc(when) + " · " + esc(turnText(party)) + '</span><span class="rail-status">Seated</span></div><h4>' + esc(party.name) + '</h4><div class="rail-meta">' + (kind === "waitlist" ? '<span class="flag">Walk-in</span>' : "") + chips + "</div></div>" +
+      '<div class="rail-actions"><button type="button" class="rail-action" data-table-finish data-kind="' + esc(kind) + '" data-id="' + esc(party.id) + '" data-revision="' + esc(party.revision) + '" aria-label="Finish ' + esc(party.name) + ' visit" title="Finish visit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg></button></div></article>';
+  }
+
+  function renderSeated() {
+    const node = $("#host-seated");
     if (!node || !snapshot) return;
-    const waiting = snapshot.waitlist.filter((entry) => entry.status === "waiting");
-    const seated = snapshot.waitlist.filter((entry) => entry.status === "seated");
-    node.innerHTML = (waiting.length ? waiting.map(waitlistCard).join("") : '<p class="note">No walk-ins waiting.</p>') +
-      (seated.length ? '<h4 class="host-subhead">Seated walk-ins</h4>' + seated.map(waitlistCard).join("") : "");
+    const reservations = snapshot.reservations.filter((r) => r.status === "seated").sort((a, b) => (a.seatedAt || 0) - (b.seatedAt || 0));
+    const walkins = snapshot.waitlist.filter((entry) => entry.status === "seated").sort((a, b) => (a.seatedAt || 0) - (b.seatedAt || 0));
+    const rows = reservations.map((r) => seatedRow("reservation", r)).concat(walkins.map((entry) => seatedRow("waitlist", entry)));
+    const guests = reservations.concat(walkins).reduce((sum, party) => sum + (party.guests || 0), 0);
+    const count = $("#host-seated-count");
+    if (count) count.textContent = rows.length ? rows.length + " parties · " + guests + " guests" : "No one seated yet";
+    node.innerHTML = rows.length ? rows.join("") : '<p class="rail-empty">No one seated yet.</p>';
   }
 
-  function tableCard(table) {
-    const isSelected = selectedTables.has(table.id);
+  function tableCard(table, index) {
     const party = table.party;
-    const classes = ["host-table", "status-" + table.status, isSelected ? "selected" : ""].join(" ");
-    const timer = party ? '<span class="host-timer ' + turnClass(party) + '">' + esc(turnText(party)) + "</span>" : "";
-    const actions = [];
-    if (table.status === "seated" && party) {
-      actions.push('<button type="button" class="host-mini" data-table-finish data-kind="' + esc(party.kind) + '" data-id="' + esc(party.id) + '" data-revision="' + esc(party.kind === "reservation" ? (partyById(party.id) || {}).revision : (waitlistById(party.id) || {}).revision) + '">Finish</button>');
-      actions.push('<button type="button" class="host-mini" data-table-move data-kind="' + esc(party.kind) + '" data-id="' + esc(party.id) + '">Move</button>');
-    } else if (table.status === "dirty") {
-      actions.push('<button type="button" class="host-mini primary-mini" data-table-clean="' + esc(table.id) + '">Mark clean</button>');
-    } else if (table.status === "open") {
-      actions.push('<button type="button" class="host-mini" data-table-dirty="' + esc(table.id) + '">Dirty</button>');
-    }
-    return '<article class="' + classes + '" data-table-id="' + esc(table.id) + '" data-status="' + esc(table.status) + '" aria-label="Table ' + esc(table.name) + ", " + esc(seatsText(table.seats)) + ", " + esc(table.status) + '">' +
-      '<div class="host-table-top"><strong>' + esc(table.name) + "</strong><span>" + esc(table.seats) + "</span></div>" +
-      (party ? '<p class="host-table-party">' + esc(party.name) + "</p><p class=\"host-table-meta\">" + esc(party.guests) + " guests" + (party.tableIds.length > 1 ? " · combined" : "") + "</p>" : '<p class="host-table-meta">' + esc(table.status === "dirty" ? "Needs cleaning" : table.status === "inactive" ? "Not in service" : "Open") + "</p>") +
-      timer + '<div class="host-table-actions">' + actions.join("") + "</div></article>";
-  }
-
-  function partyById(id) {
-    return snapshot ? snapshot.reservations.find((r) => r.id === id) : null;
-  }
-
-  function waitlistById(id) {
-    return snapshot ? snapshot.waitlist.find((entry) => entry.id === id) : null;
+    const seated = table.status === "seated" && party;
+    const shape = shapeFor(table);
+    const size = sizeFor(table.seats);
+    const selectedClass = selectedTables.has(table.id) ? " selected" : "";
+    // Colour every table by its spot on the floor, like a reservation book,
+    // then let status shading (open/dirty/off) sit on top.
+    const zoneTone = " tone-" + toneFor(table.zone + table.name);
+    const offset = OFFSETS[index % OFFSETS.length];
+    const quick = table.status === "open"
+      ? '<button type="button" class="table-quick" data-table-dirty="' + esc(table.id) + '" aria-label="Mark table ' + esc(table.name) + ' dirty" title="Mark dirty"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18.5" cy="12" r="1.5"/></svg></button>'
+      : table.status === "dirty"
+        ? '<button type="button" class="table-quick clean" data-table-clean="' + esc(table.id) + '" aria-label="Mark table ' + esc(table.name) + ' clean" title="Mark clean"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg></button>'
+        : "";
+    const seats = '<span class="table-seats" title="' + esc(table.seats) + ' seats"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3"/><path d="M6.5 21c.4-4 2.7-6.2 5.5-6.2s5.1 2.2 5.5 6.2"/></svg>' + esc(table.seats) + "</span>";
+    const guestBadge = seated ? '<span class="table-guests" title="' + esc(party.guests) + ' guests">' + esc(party.guests) + "</span>" : "";
+    const noteDot = seated && party.note ? '<span class="table-note" title="Guest note">' + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6a3 3 0 014 4l-7 7a4.5 4.5 0 01-6.5-6.5l7-7"/></svg>' + "</span>" : "";
+    const content = seated
+      ? seats + guestBadge + noteDot + '<strong class="table-name">' + esc(table.name) + '</strong><span class="table-party">' + esc(firstName(party.name)) + '</span><span class="table-timer ' + turnClass(party) + '">' + esc(turnText(party)) + "</span>"
+      : seats + '<strong class="table-name">' + esc(table.name) + '</strong><span class="table-meta">' + esc(table.status === "dirty" ? "Clean" : table.status === "inactive" ? "Off" : "Open") + "</span>";
+    const label = seated ? table.name + ", " + table.seats + " seats, " + party.name + " seated" : table.name + ", " + table.seats + " seats, " + table.status;
+    return '<div class="table-wrap" style="--offset:' + offset + 'px">' + quick + '<article class="host-table ' + shape + " " + size + zoneTone + " status-" + esc(table.status) + selectedClass + '" data-table-id="' + esc(table.id) + '" data-status="' + esc(table.status) + '" tabindex="0" aria-label="' + esc(label) + '">' + content + "</article></div>";
   }
 
   function renderFloor() {
     const node = $("#host-zones");
     if (!node || !snapshot) return;
     if (!snapshot.tables.length) {
-      node.innerHTML = '<p class="note">No tables configured. Use “Edit floor” to add the first table.</p>';
+      node.innerHTML = '<p class="note">No tables configured. Use the floor editor to add the first table.</p>';
       return;
     }
     node.innerHTML = snapshot.zones.map((zone) => {
       const tables = snapshot.tables.filter((table) => table.zone === zone);
       if (!tables.length) return "";
       const open = tables.filter((table) => table.status === "open").length;
-      const seats = tables.filter((table) => table.status === "open").reduce((sum, table) => sum + table.seats, 0);
-      return '<section class="host-zone"><div class="host-zone-head"><h4>' + esc(zone) + '</h4><span>' + esc(open) + " open · " + esc(seats) + " seats</span></div><div class=\"host-tables\">" + tables.map(tableCard).join("") + "</div></section>";
+      return '<section class="host-zone" aria-label="' + esc(zone) + '"><div class="zone-head"><span class="zone-name">' + esc(zone) + '</span><span class="zone-meta">' + esc(open) + " open · " + esc(tables.length) + ' tables</span></div><div class="host-tables">' + tables.map(tableCard).join("") + "</div></section>";
+    }).join("");
+  }
+
+  function tableSelectionChips() {
+    if (!selectedTables.size) return '<span class="seat-hint">No tables selected</span>';
+    return [...selectedTables].map((id) => {
+      const table = tableById(id);
+      if (!table) return "";
+      return '<button type="button" class="seat-chip tone-' + toneFor(table.id) + '" data-remove-table="' + esc(id) + '" title="Remove ' + esc(table.name) + '">' + esc(table.name) + " · " + esc(table.seats) + ' <span aria-hidden="true">×</span></button>';
     }).join("");
   }
 
@@ -280,28 +392,129 @@
     const node = $("#host-seat");
     if (!node) return;
     const party = selectedParty();
+    const note = $("#host-rail-selected");
+    if (note) {
+      if (party) {
+        const detail = party.kind === "waitlist" ? "Walk-in · " + party.guests + " guests" : clockTime(party.time) + " · " + party.guests + " guests";
+        note.innerHTML = "<strong>" + esc(party.name) + "</strong>" + esc(detail);
+      } else {
+        note.textContent = "Select a party to begin";
+      }
+    }
     if (!party) {
-      node.innerHTML = '<p class="note">Select a reservation or walk-in, then choose one or more open tables. You can also drag a party onto a table.</p>';
+      const s = snapshot.summary;
+      node.innerHTML = '<div class="seat-empty"><span class="seat-empty-mark" aria-hidden="true">⌖</span><div><strong>Seat a party</strong><p>Select a reservation or waitlist chip, then tap open tables. Drag a party onto a table to seat them faster.</p></div><span class="seat-empty-summary">' + esc(s.openTables) + " open · " + esc(s.seatedParties) + " seated · " + esc(s.dirtyTables) + " dirty</span></div>";
       return;
     }
     const seats = selectedSeats();
-    const ready = seats >= party.guests && selectedTables.size > 0;
-    const moving = selected && selected.mode === "move";
-    node.innerHTML = '<div class="host-seat-party"><strong>' + esc(party.name) + "</strong><span>" + esc(party.guests) + " guests · " + esc(selected.kind === "waitlist" ? "Walk-in" : "Reservation") + "</span></div>" +
-      '<p class="host-party-meta">' + (selectedTables.size ? esc([...selectedTables].map((id) => tableById(id)?.name || id).join(" + ")) + " · " + esc(seatsText(seats)) : "No tables selected") + "</p>" +
-      '<p class="host-capacity ' + (ready ? "ok" : seats ? "short" : "") + '">' + (ready ? "Capacity fits this party." : seats ? "Add " + esc(Math.max(0, party.guests - seats)) + " more seats or choose a larger table." : "Choose open table(s) on the floor.") + "</p>" +
-      '<div class="host-seat-actions"><button type="button" class="secondary" data-clear-selection>Clear</button><button type="button" class="primary" data-seat-selected' + (ready ? "" : " disabled") + ">" + (moving ? "Move party" : "Seat party") + "</button></div>";
+    const waiting = party.kind === "waitlist" && party.status === "waiting";
+    const seated = party.status === "seated";
+    const pending = party.status === "pending";
+    const ready = selectedTables.size > 0 && seats >= party.guests && !pending;
+    const meta = party.kind === "waitlist" ? "Walk-in · " + party.phone + " · waited " + (party.waitedMinutes || 0) + " min" : clockTime(party.time) + " · " + party.phone + " · " + (party.status === "arrived" ? "Arrived" : party.status === "pending" ? "Pending confirmation" : "Reservation");
+    const capacity = pending
+      ? "Confirm this request on the service desk before seating."
+      : ready
+        ? "Capacity fits this party."
+        : seats
+          ? "Add " + Math.max(0, party.guests - seats) + " more seats or choose a larger table."
+          : "Choose open table(s) on the floor.";
+    const quote = waiting ? '<label class="seat-quote">Quote <input type="number" min="0" max="180" step="5" value="' + esc(party.quotedMinutes) + '" data-quote-id="' + esc(party.id) + '" data-revision="' + esc(party.revision) + '"> min</label>' : "";
+    const controls = [
+      '<button type="button" class="seat-btn" data-clear-selection>Clear</button>',
+      waiting ? '<button type="button" class="seat-btn danger" data-remove-selected>Remove</button>' : "",
+      seated ? '<button type="button" class="seat-btn danger" data-finish-selected>Finish</button>' : "",
+      '<button type="button" class="seat-btn primary" data-seat-selected' + (ready ? "" : " disabled") + ">" + (seated ? "Move party" : "Seat party") + "</button>",
+    ].join("");
+    node.innerHTML = '<div class="seat-party"><span class="seat-avatar tone-' + toneFor(party.id) + '">' + esc(party.guests) + '</span><div class="seat-party-info"><strong>' + esc(party.name) + "</strong><span>" + esc(meta) + "</span></div></div>" +
+      '<div class="seat-selection"><div class="seat-chips">' + tableSelectionChips() + '</div><p class="seat-capacity ' + (ready ? "ok" : seats ? "short" : "") + '">' + esc(capacity) + "</p></div>" +
+      quote + '<div class="seat-controls">' + controls + "</div>";
+  }
+
+  function tableStatusLabel(table) {
+    if (table.status === "seated") return "Seated";
+    if (table.status === "dirty") return "Needs cleaning";
+    if (table.status === "inactive") return "Out of service";
+    return "Open";
+  }
+
+  function closeTableDetail() {
+    detailId = null;
+    renderTableDetail();
+  }
+
+  function renderTableDetail() {
+    const panel = $("#host-table-detail");
+    const body = $("#host-detail-body");
+    if (!panel || !body) return;
+    const table = detailId && snapshot ? tableById(detailId) : null;
+    if (!table) {
+      detailId = null;
+      panel.hidden = true;
+      body.innerHTML = "";
+      return;
+    }
+    panel.hidden = false;
+    const seated = table.status === "seated" && table.party;
+    const party = partyByRef(selected);
+    const rows = [];
+    if (seated) {
+      rows.push('<button type="button" class="seat-btn" data-detail-move>Move party</button>');
+      rows.push('<button type="button" class="seat-btn danger" data-detail-finish>Finish visit</button>');
+    } else if (table.status === "open") {
+      if (party) {
+        if (party.status === "pending") {
+          rows.push('<span class="detail-note">Confirm this request on the service desk before seating.</span>');
+        } else {
+          const chosen = selectedTables.has(table.id);
+          const seats = selectedSeats() + (chosen ? 0 : table.seats);
+          const ready = seats >= party.guests;
+          rows.push('<button type="button" class="seat-btn" data-detail-toggle>' + (chosen ? "Remove table" : "Add table") + "</button>");
+          rows.push('<button type="button" class="seat-btn primary" data-detail-seat' + (ready ? "" : " disabled") + ">" + (party.status === "seated" ? "Move here" : "Seat " + esc(firstName(party.name)) + " here") + "</button>");
+          rows.push('<p class="detail-capacity' + (ready ? " ok" : " short") + '">' + (ready ? "Selected tables seat " + seats + " guests." : "Selected tables cover " + seats + " of " + party.guests + " guests. Add another table.") + "</p>");
+        }
+      } else {
+        rows.push('<span class="detail-note">Select a party in the rail, then tap this table to seat them.</span>');
+      }
+      rows.push('<button type="button" class="seat-btn danger" data-detail-dirty>Mark dirty</button>');
+    } else if (table.status === "dirty") {
+      rows.push('<button type="button" class="seat-btn primary" data-detail-clean>Mark clean</button>');
+    } else {
+      rows.push('<span class="detail-note">This table is out of service. Turn it back on in the floor editor.</span>');
+    }
+    const partyInfo = seated
+      ? '<div class="host-detail-party"><span class="seat-avatar tone-' + toneFor(table.party.id) + '">' + esc(table.party.guests) + '</span><div><strong>' + esc(table.party.name) + '</strong><span>' + esc(table.party.kind === "waitlist" ? "Walk-in" : "Reservation") + " · " + esc(table.party.guests) + " guests</span></div></div>"
+      : "";
+    body.innerHTML = '<div class="host-detail-head"><div><p class="host-detail-eyebrow">' + esc(table.zone) + '</p><h3 id="host-detail-title">Table ' + esc(table.name) + "</h3></div>" +
+      '<span class="host-detail-status status-' + esc(table.status) + '">' + esc(tableStatusLabel(table)) + "</span></div>" +
+      '<div class="host-detail-meta"><span>' + esc(table.seats) + " seats</span>" + (seated ? "<span>" + esc(turnText(table.party)) + "</span>" : "") + "</div>" +
+      partyInfo + '<p id="host-detail-error" class="detail-note detail-error" role="status"></p><div class="host-detail-actions">' + rows.join("") + "</div>";
   }
 
   function render() {
-    renderService();
-    renderSummary();
+    renderTop();
     renderTimeline();
-    renderParties();
     renderWaitlist();
+    renderParties();
+    renderSeated();
     renderFloor();
     renderSeatPanel();
-    $("#host-stand").classList.toggle("is-busy", busy || loading);
+    renderTableDetail();
+    applyZoom();
+    const stand = $("#host-stand");
+    if (stand) stand.classList.toggle("is-busy", busy || loading);
+  }
+
+  function applyZoom() {
+    const zones = $("#host-zones");
+    if (zones) zones.style.zoom = floorZoom;
+    const label = $("#host-zoom-level");
+    if (label) label.textContent = Math.round(floorZoom * 100) + "%";
+  }
+
+  function setZoom(next) {
+    floorZoom = Math.min(1.6, Math.max(0.6, Math.round(next * 10) / 10));
+    applyZoom();
   }
 
   async function action(url, body) {
@@ -329,13 +542,16 @@
     if (selected && selected.kind === kind && selected.id === id) { resetSelection(); message(""); render(); return; }
     selected = { kind, id, mode: party.status === "seated" ? "move" : "seat" };
     selectedTables.clear();
-    message(party.status === "seated" ? "Choose the new table(s), then move " + party.name + "." : "Choose table(s) for " + party.name + ".");
+    if (party.status === "pending") message("This request still needs confirmation on the service desk.");
+    else if (party.status === "seated") message("Choose new table(s) to move " + party.name + ", or finish the visit from the bar.");
+    else message("Choose table(s) for " + party.name + ".");
     render();
   }
 
   async function seatSelected() {
     const party = selectedParty();
     if (!party || !selectedTables.size) return;
+    if (party.status === "pending") { message("Confirm this request on the service desk before seating."); return; }
     if (selectedSeats() < party.guests) { message("The selected tables do not seat this party yet."); return; }
     const tableIds = [...selectedTables];
     const moving = selected.mode === "move";
@@ -357,7 +573,25 @@
     const saved = kind === "reservation"
       ? await action("/api/requests/" + encodeURIComponent(id), { revision, action: "complete_reservation" })
       : await action("/api/host/waitlist/" + encodeURIComponent(id), { revision, action: "complete" });
-    if (saved) message(party.name + "’s visit is complete. Tables marked for cleaning.");
+    if (!saved) return;
+    if (selected && selected.kind === kind && selected.id === id) resetSelection();
+    message(party.name + "’s visit is complete. Tables marked for cleaning.");
+    render();
+  }
+
+  async function quoteWalkin(id, revision, value) {
+    const minutes = Number(value);
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > 180) { message("Choose a wait of 0–180 minutes."); return; }
+    if (await action("/api/host/waitlist/" + encodeURIComponent(id), { revision, action: "quote", quotedMinutes: minutes })) message("Wait quote updated.");
+  }
+
+  async function removeWalkin(id, revision) {
+    if (!window.confirm("Remove this walk-in from the waitlist?")) return;
+    if (await action("/api/host/waitlist/" + encodeURIComponent(id), { revision, action: "remove", reason: "Removed by host from the waitlist." })) {
+      if (selected && selected.kind === "waitlist" && selected.id === id) resetSelection();
+      message("Walk-in removed from the waitlist.");
+      render();
+    }
   }
 
   function openFloorEditor() {
@@ -365,13 +599,13 @@
     floorDraft = {
       revision: snapshot.floorRevision,
       zones: [...snapshot.zones],
-      tables: snapshot.tables.map((table) => ({ id: table.id, name: table.name, seats: table.seats, zone: table.zone, active: table.active })),
+      tables: snapshot.tables.map((table) => ({ id: table.id, name: table.name, seats: table.seats, zone: table.zone, shape: table.shape || "auto", active: table.active })),
     };
     const zonesInput = $("#floor-zones");
     zonesInput.value = floorDraft.zones.join(", ");
     $("#floor-error").textContent = "";
     renderFloorEditor();
-    $("#floor-dialog").showModal();
+    openDialog($("#floor-dialog"));
     zonesInput.focus();
   }
 
@@ -388,6 +622,7 @@
     list.innerHTML = floorDraft.tables.map((table, index) => '<div class="floor-row" data-floor-row="' + index + '">' +
       '<label>Table name<input data-floor-field="name" value="' + esc(table.name) + '" maxlength="20" required></label>' +
       '<label>Seats<input data-floor-field="seats" type="number" min="1" max="30" value="' + esc(table.seats) + '" required></label>' +
+      '<label>Shape<select data-floor-field="shape">' + SHAPES.map((shape) => '<option value="' + shape + '"' + (shape === (table.shape || "auto") ? " selected" : "") + ">" + SHAPE_LABELS[shape] + "</option>").join("") + "</select></label>" +
       '<label>Zone<select data-floor-field="zone">' + zones.map((zone) => '<option value="' + esc(zone) + '"' + (zone === table.zone ? " selected" : "") + ">" + esc(zone) + "</option>").join("") + "</select></label>" +
       '<label class="floor-active"><input data-floor-field="active" type="checkbox"' + (table.active ? " checked" : "") + "> In service</label>" +
       '<button type="button" class="secondary floor-remove" data-floor-remove="' + index + '">Remove</button></div>').join("");
@@ -397,8 +632,8 @@
   function addFloorTable() {
     const zones = [...new Set(draftZones())];
     const zone = zones[0] || "Dining Room";
-    let n = floorDraft.tables.length + 1;
-    floorDraft.tables.push({ id: "TBL-" + Math.random().toString(36).slice(2, 8).toUpperCase(), name: "T" + n, seats: 2, zone, active: true });
+    const number = floorDraft.tables.length + 1;
+    floorDraft.tables.push({ id: "TBL-" + Math.random().toString(36).slice(2, 8).toUpperCase(), name: "T" + number, seats: 2, zone, shape: "auto", active: true });
     renderFloorEditor();
   }
 
@@ -417,7 +652,7 @@
     busy = true;
     try {
       await api("/api/host/layout", { method: "PATCH", body: JSON.stringify({ revision: floorDraft.revision, zones, tables }) });
-      $("#floor-dialog").close();
+      closeDialog($("#floor-dialog"));
       floorDraft = null;
       await load();
       message("Floor layout saved.");
@@ -435,7 +670,7 @@
     $("#walkin-quote").value = "15";
     $("#walkin-guests").value = "2";
     $("#walkin-error").textContent = "";
-    $("#walkin-dialog").showModal();
+    openDialog($("#walkin-dialog"));
     $("#walkin-name").focus();
   }
 
@@ -453,7 +688,7 @@
     $("#walkin-error").textContent = "";
     try {
       await api("/api/host/waitlist", { method: "POST", body: JSON.stringify(input) });
-      $("#walkin-dialog").close();
+      closeDialog($("#walkin-dialog"));
       await load();
       message(input.name + " added to the walk-in waitlist.");
     } catch (error) {
@@ -464,97 +699,142 @@
     }
   }
 
-  async function quoteWalkin(id, revision, value) {
-    const minutes = Number(value);
-    if (!Number.isInteger(minutes) || minutes < 0 || minutes > 180) { message("Choose a wait of 0–180 minutes."); return; }
-    if (await action("/api/host/waitlist/" + encodeURIComponent(id), { revision, action: "quote", quotedMinutes: minutes })) message("Wait quote updated.");
-  }
+  async function handleStandClick(event) {
+    const target = event.target;
+    if (target.closest("#host-exit")) { const all = document.querySelector('[data-view="all"]'); if (all) all.click(); return; }
+    if (target.closest("#host-refresh") || target.closest("#host-rail-refresh")) { await load(); return; }
+    if (target.closest("#host-layout-button")) { openFloorEditor(); return; }
+    if (target.closest("#host-add-walkin") || target.closest("#host-rail-add")) { openWalkin(); return; }
+    if (target.closest("#host-timeline-toggle")) { timelineOpen = !timelineOpen; renderTop(); renderTimeline(); return; }
+    if (target.closest("[data-zoom-in]")) { setZoom(floorZoom + 0.1); return; }
+    if (target.closest("[data-zoom-out]")) { setZoom(floorZoom - 0.1); return; }
+    if (target.closest("[data-zoom-reset]")) { setZoom(1); return; }
+    if (target.closest("[data-close-detail]")) { closeTableDetail(); return; }
+    if (busy) return;
 
-  async function removeWalkin(id, revision) {
-    if (!window.confirm("Remove this walk-in from the waitlist?")) return;
-    if (await action("/api/host/waitlist/" + encodeURIComponent(id), { revision, action: "remove", reason: "Removed by host from the waitlist." })) message("Walk-in removed from the waitlist.");
+    const railHead = target.closest(".rail-head");
+    if (railHead && !target.closest("button") && !target.closest("input")) {
+      const section = railHead.closest("[data-rail-section]");
+      if (section && section.dataset.railSection) {
+        const key = section.dataset.railSection;
+        if (collapsedRails.has(key)) collapsedRails.delete(key); else collapsedRails.add(key);
+        section.classList.toggle("collapsed", collapsedRails.has(key));
+        return;
+      }
+    }
+
+    if (target.closest("[data-detail-dirty]")) {
+      if (!detailId) return;
+      const name = tableById(detailId)?.name || "this table";
+      if (!window.confirm("Mark " + name + " dirty and out of service until it is cleaned?")) return;
+      if (await action("/api/host/tables/" + encodeURIComponent(detailId), { dirty: true })) message("Table marked dirty.");
+      return;
+    }
+    if (target.closest("[data-detail-clean]")) {
+      if (!detailId) return;
+      if (await action("/api/host/tables/" + encodeURIComponent(detailId), { dirty: false })) message("Table marked clean and ready for seating.");
+      return;
+    }
+    if (target.closest("[data-detail-toggle]")) {
+      if (!detailId) return;
+      if (selectedTables.has(detailId)) selectedTables.delete(detailId); else selectedTables.add(detailId);
+      renderSeatPanel();
+      renderFloor();
+      renderTableDetail();
+      return;
+    }
+    if (target.closest("[data-detail-seat]")) {
+      if (!detailId) return;
+      if (!selectedTables.has(detailId)) selectedTables.add(detailId);
+      await seatSelected();
+      if (!selected) closeTableDetail();
+      return;
+    }
+    if (target.closest("[data-detail-move]")) {
+      const table = tableById(detailId);
+      if (table && table.party) {
+        const name = table.party.name;
+        detailId = null;
+        selected = { kind: table.party.kind, id: table.party.id, mode: "move" };
+        selectedTables.clear();
+        message("Choose new table(s) to move " + name + ", or tap Clear to cancel.");
+        render();
+      }
+      return;
+    }
+    if (target.closest("[data-detail-finish]")) {
+      const table = tableById(detailId);
+      if (!table || !table.party) return;
+      const record = table.party.kind === "reservation" ? partyById(table.party.id) : waitlistById(table.party.id);
+      if (!record) return;
+      await finishParty(table.party.kind, record.id, record.revision);
+      return;
+    }
+
+    const arrive = target.closest("[data-arrive-id]");
+    if (arrive) {
+      const reservation = partyById(arrive.dataset.arriveId);
+      if (reservation && await action("/api/requests/" + encodeURIComponent(reservation.id), { revision: reservation.revision, action: "arrive" })) {
+        message(reservation.name + " marked arrived. Choose a table when they are ready.");
+      }
+      return;
+    }
+    const finish = target.closest("[data-table-finish]");
+    if (finish) { await finishParty(finish.dataset.kind, finish.dataset.id, Number(finish.dataset.revision)); return; }
+    const clean = target.closest("[data-table-clean]");
+    if (clean) {
+      if (await action("/api/host/tables/" + encodeURIComponent(clean.dataset.tableClean), { dirty: false })) message("Table marked clean and ready for seating.");
+      return;
+    }
+    const dirty = target.closest("[data-table-dirty]");
+    if (dirty) {
+      if (!window.confirm("Mark this table dirty and out of service until it is cleaned?")) return;
+      if (await action("/api/host/tables/" + encodeURIComponent(dirty.dataset.tableDirty), { dirty: true })) message("Table marked dirty.");
+      return;
+    }
+    const removeTable = target.closest("[data-remove-table]");
+    if (removeTable) { selectedTables.delete(removeTable.dataset.removeTable); renderSeatPanel(); renderFloor(); return; }
+    if (target.closest("[data-clear-selection]")) { resetSelection(); message(""); render(); return; }
+    const removeSelected = target.closest("[data-remove-selected]");
+    if (removeSelected) {
+      const party = selectedParty();
+      if (party && party.kind === "waitlist") await removeWalkin(party.id, party.revision);
+      return;
+    }
+    const finishSelected = target.closest("[data-finish-selected]");
+    if (finishSelected) {
+      const party = selectedParty();
+      if (party && party.status === "seated") await finishParty(party.kind, party.id, party.revision);
+      return;
+    }
+    if (target.closest("[data-seat-selected]")) { await seatSelected(); return; }
+
+    const select = target.closest("[data-select-party]");
+    if (select) { selectParty(select.dataset.kind, select.dataset.id); return; }
+
+    const table = target.closest("[data-table-id]");
+    if (table) {
+      const record = tableById(table.dataset.tableId);
+      if (!record) return;
+      detailId = record.id;
+      render();
+    }
   }
 
   function bind() {
     const stand = $("#host-stand");
     if (!stand) return;
-    $("#host-refresh").addEventListener("click", () => load());
-    $("#host-layout-button").addEventListener("click", openFloorEditor);
-    $("#host-add-walkin").addEventListener("click", openWalkin);
 
-    $("#host-timeline").addEventListener("click", (event) => {
-      const button = event.target.closest("[data-select-party]");
-      if (button) selectParty(button.dataset.kind, button.dataset.id);
+    stand.addEventListener("click", handleStandClick);
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && detailId) closeTableDetail();
     });
-
-    $("#host-parties").addEventListener("click", async (event) => {
-      if (busy) return;
-      const select = event.target.closest("[data-select-party]");
-      if (select) { selectParty(select.dataset.kind, select.dataset.id); return; }
-      const arrive = event.target.closest("[data-arrive-id]");
-      if (arrive) {
-        const reservation = partyById(arrive.dataset.arriveId);
-        if (!reservation) return;
-        if (await action("/api/requests/" + encodeURIComponent(reservation.id), { revision: reservation.revision, action: "arrive" })) {
-          message(reservation.name + " marked arrived. Choose a table when they are ready.");
-        }
-      }
-    });
-
-    $("#host-waitlist").addEventListener("click", async (event) => {
-      if (busy) return;
-      const select = event.target.closest("[data-select-party]");
-      if (select) { selectParty(select.dataset.kind, select.dataset.id); return; }
-      const remove = event.target.closest("[data-remove-id]");
-      if (remove) await removeWalkin(remove.dataset.removeId, Number(remove.dataset.revision));
-    });
-    $("#host-waitlist").addEventListener("change", async (event) => {
-      const input = event.target.closest("[data-quote-id]");
-      if (input) await quoteWalkin(input.dataset.quoteId, Number(input.dataset.revision), input.value);
-    });
-
-    $("#host-zones").addEventListener("click", async (event) => {
-      if (busy) return;
-      const clean = event.target.closest("[data-table-clean]");
-      if (clean) {
-        if (await action("/api/host/tables/" + encodeURIComponent(clean.dataset.tableClean), { dirty: false })) {
-          message("Table marked clean and ready for seating.");
-        }
-        return;
-      }
-      const dirty = event.target.closest("[data-table-dirty]");
-      if (dirty) {
-        if (!window.confirm("Mark this table dirty and out of service until it is cleaned?")) return;
-        if (await action("/api/host/tables/" + encodeURIComponent(dirty.dataset.tableDirty), { dirty: true })) message("Table marked dirty.");
-        return;
-      }
-      const finish = event.target.closest("[data-table-finish]");
-      if (finish) { await finishParty(finish.dataset.kind, finish.dataset.id, Number(finish.dataset.revision)); return; }
-      const move = event.target.closest("[data-table-move]");
-      if (move) {
-        const party = partyByRef({ kind: move.dataset.kind, id: move.dataset.id });
-        if (!party) return;
-        selected = { kind: move.dataset.kind, id: move.dataset.id, mode: "move" };
-        selectedTables.clear();
-        message("Choose the new table(s) for " + party.name + ".");
-        render();
-        return;
-      }
-      const card = event.target.closest("[data-table-id]");
-      if (card && card.dataset.status === "open" && selected) {
-        const id = card.dataset.tableId;
-        if (selectedTables.has(id)) selectedTables.delete(id);
-        else selectedTables.add(id);
-        renderSeatPanel();
-        renderFloor();
-        return;
-      }
-      if (card && card.dataset.status === "open" && !selected) message("Select a party first, then choose its table(s).");
-    });
-
-    $("#host-seat").addEventListener("click", async (event) => {
-      if (event.target.closest("[data-clear-selection]")) { resetSelection(); message(""); render(); return; }
-      if (event.target.closest("[data-seat-selected]")) await seatSelected();
+    stand.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      const row = event.target.closest("[data-select-party]");
+      const table = event.target.closest("[data-table-id]");
+      if (row && event.target === row) { event.preventDefault(); row.click(); }
+      else if (table && event.target === table) { event.preventDefault(); table.click(); }
     });
 
     stand.addEventListener("dragstart", (event) => {
@@ -564,29 +844,47 @@
       event.dataTransfer.effectAllowed = "move";
       try { event.dataTransfer.setData("text/plain", dragPayload.kind + ":" + dragPayload.id); } catch { /* older browsers */ }
     });
-    stand.addEventListener("dragend", () => { dragPayload = null; });
-    $("#host-zones").addEventListener("dragover", (event) => {
-      const card = event.target.closest("[data-table-id]");
-      if (card && card.dataset.status === "open" && dragPayload) event.preventDefault();
+    stand.addEventListener("dragend", () => {
+      dragPayload = null;
+      document.querySelectorAll(".host-table.drop-target").forEach((node) => node.classList.remove("drop-target"));
     });
-    $("#host-zones").addEventListener("drop", async (event) => {
-      const card = event.target.closest("[data-table-id]");
-      if (!card || card.dataset.status !== "open" || !dragPayload) return;
+    const zones = $("#host-zones");
+    zones.addEventListener("dragover", (event) => {
+      const card = event.target.closest('[data-table-id][data-status="open"]');
+      if (!card || !dragPayload) return;
       event.preventDefault();
+      document.querySelectorAll(".host-table.drop-target").forEach((node) => { if (node !== card) node.classList.remove("drop-target"); });
+      card.classList.add("drop-target");
+    });
+    zones.addEventListener("dragleave", (event) => {
+      const card = event.target.closest('[data-table-id][data-status="open"]');
+      if (card) card.classList.remove("drop-target");
+    });
+    zones.addEventListener("drop", async (event) => {
+      const card = event.target.closest('[data-table-id][data-status="open"]');
+      if (!card || !dragPayload) return;
+      event.preventDefault();
+      document.querySelectorAll(".host-table.drop-target").forEach((node) => node.classList.remove("drop-target"));
       const party = partyByRef(dragPayload);
       const table = tableById(card.dataset.tableId);
       if (!party || !table) return;
-      if (table.seats >= party.guests) {
-        selected = { kind: dragPayload.kind, id: dragPayload.id, mode: party.status === "seated" ? "move" : "seat" };
-        selectedTables = new Set([table.id]);
-        await seatSelected();
-      } else {
-        selected = { kind: dragPayload.kind, id: dragPayload.id, mode: party.status === "seated" ? "move" : "seat" };
-        selectedTables = new Set([table.id]);
+      selected = { kind: dragPayload.kind, id: dragPayload.id, mode: party.status === "seated" ? "move" : "seat" };
+      selectedTables = new Set([table.id]);
+      if (table.seats >= party.guests) await seatSelected();
+      else {
         message("Table " + table.name + " seats " + table.seats + ". Add another open table to seat " + party.guests + " guests.");
         render();
       }
       dragPayload = null;
+    });
+
+    $("#host-service-filter").addEventListener("change", (event) => {
+      serviceFilter = event.target.value;
+      renderTimeline();
+    });
+    $("#host-seat").addEventListener("change", async (event) => {
+      const input = event.target.closest("[data-quote-id]");
+      if (input) await quoteWalkin(input.dataset.quoteId, Number(input.dataset.revision), input.value);
     });
 
     $("#floor-zones").addEventListener("input", renderFloorEditor);
@@ -630,6 +928,7 @@
     });
     window.addEventListener("service-data", (event) => {
       const hostView = event.detail && event.detail.view === "host";
+      if (!hostView && detailId) closeTableDetail();
       if (hostView && !snapshot) load();
     });
     setInterval(() => {

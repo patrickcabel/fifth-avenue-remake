@@ -6,6 +6,12 @@ assert.throws(()=>hostingConfig({RENDER:'true',PUBLIC_ORIGIN:'https://demo.examp
 const staticConfig=hostingConfig({PUBLIC_ORIGIN:'https://demo.example.com',STATIC_ORIGIN:'https://site.example.com'});
 assert.equal(staticConfig.staticOrigin,'https://site.example.com');
 assert.ok(staticConfig.allowedOrigins.has('https://site.example.com'),'the public site origin may call the API');
+const lanConfig=hostingConfig({ALLOWED_HOSTS:'192.168.1.20:3000'});
+assert.ok(lanConfig.allowedHosts.has('192.168.1.20:3000'),'a same-Wi-Fi host is allowed');
+assert.ok(lanConfig.allowedOrigins.has('http://192.168.1.20:3000'),'a same-Wi-Fi iPad write passes the origin check');
+const lanUrlConfig=hostingConfig({ALLOWED_HOSTS:'https://tablet.example.com'});
+assert.ok(lanUrlConfig.allowedOrigins.has('https://tablet.example.com'));
+assert.throws(()=>hostingConfig({ALLOWED_HOSTS:'http://'}),/ALLOWED_HOSTS/);
 const gate=new DemoAccess('fictional-test-password');
 assert.equal(gate.valid(''),false);assert.ok(gate.valid(gate.unlock('fictional-test-password','test')));
 const dir=fs.mkdtempSync(path.join(__dirname,'store-test-hosting-'));

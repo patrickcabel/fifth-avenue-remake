@@ -1,5 +1,13 @@
 (() => {
   const $=s=>document.querySelector(s),form=$('#login-form'),error=$('#login-error'),button=$('#login-submit');
+  function fetchWithTimeout(url, options = {}, ms = 8000) {
+    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+      return fetch(url, { ...options, signal: AbortSignal.timeout(ms) });
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+    return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
+  }
   let setup=false,busy=false,legacy=false,legacyAvailable=false;
   function render(){
     $('#login-heading').textContent=setup?'Create manager code':legacy?'Previous manager login':'Employee sign-in';
@@ -12,7 +20,7 @@
     button.textContent=setup?'Create manager & open dashboard':'Sign in';button.disabled=busy;
   }
   async function status(){
-    const response=await fetch('/api/auth/status',{signal:AbortSignal.timeout(8000)});
+    const response=await fetchWithTimeout('/api/auth/status');
     if(!response.ok)throw Error('Unable to connect to the staff backend.');
     const state=await response.json();if(state.authenticated){location.replace('/dashboard.html');return;}
     setup=!state.configured;legacyAvailable=state.legacyLoginAvailable;render();
@@ -22,7 +30,7 @@
     event.preventDefault();if(busy)return;busy=true;render();error.textContent='';
     const payload=legacy?{username:form.elements.username.value.trim(),password:form.elements.password.value}:{name:form.elements.displayName.value.trim(),code:form.elements.code.value,pin:form.elements.pin.value};
     try{
-      const response=await fetch(setup?'/api/auth/setup':'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)});
+      const response=await fetchWithTimeout(setup?'/api/auth/setup':'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)},15000);
       const result=await response.json();if(!response.ok){if(response.status===409)await status();throw Error(legacy && response.status===401?'Previous username/password did not match. For your four-digit code and three-digit PIN, select “Use employee code” below.':result.error || 'Could not sign in.');}
       form.elements.password.value='';form.elements.pin.value='';location.replace('/dashboard.html');
     }catch(e){error.textContent=e.message;}

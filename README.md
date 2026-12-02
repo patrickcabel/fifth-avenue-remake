@@ -26,6 +26,20 @@ Run npm run dev, then open http://localhost:3000/dashboard.html.
 The preview automatically reloads when HTML, CSS, JavaScript, or SVG files change.
 No dependency installation is required.
 
+To use the host stand on an iPad over the same Wi-Fi, bind the preview to the
+network and allow the iPad's address:
+
+```
+$env:BIND_HOST='0.0.0.0'
+$env:ALLOWED_HOSTS='192.168.1.20:3000'
+npm run dev
+```
+
+Then open `http://192.168.1.20:3000/dashboard.html` on the iPad (use the
+computer's own LAN address) and sign in with an employee code and PIN. Allow Node
+through the Windows Firewall for private networks. ALLOWED_HOSTS is only for
+same-Wi-Fi previews; hosted access always uses HTTPS and PUBLIC_ORIGIN.
+
 The dashboard includes simulated phone orders and reservations, queue filters,
 search, a user-enabled chime, adjustable pickup estimates, acceptance,
 reservation confirmation, declines with required reasons, and completed order

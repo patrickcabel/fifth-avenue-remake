@@ -5,9 +5,10 @@ const { WriteQueue } = require('./write-queue.cjs');
 const { localNow } = require('./reservation-validation.cjs');
 
 const DEFAULT_ZONES = ['Window', 'Dining Room', 'Bar', 'Patio', 'Private'];
+const TABLE_SHAPES = ['auto', 'round', 'hex', 'square', 'booth'];
 
 function table(id, name, seats, zone) {
-  return { id, name, seats, zone, active: true, dirty: false, dirtyAt: null };
+  return { id, name, seats, zone, shape: 'auto', active: true, dirty: false, dirtyAt: null };
 }
 
 function defaults() {
@@ -76,6 +77,7 @@ function normalizeState(input) {
           name: cleanText(item.name, 20) || item.id,
           seats: Number.isInteger(item.seats) ? item.seats : 2,
           zone: cleanText(item.zone, 40) || zones[0] || 'Dining Room',
+          shape: TABLE_SHAPES.includes(item.shape) ? item.shape : 'auto',
           active: item.active !== false,
           dirty: item.dirty === true,
           dirtyAt: Number.isFinite(Number(item.dirtyAt)) ? Number(item.dirtyAt) : null,
@@ -176,11 +178,13 @@ class HostStore {
       const zone = cleanText(raw.zone, 40);
       if (!zones.includes(zone)) throw Error('Every table needs a configured zone.');
       const previous = existing.get(id);
+      const shape = TABLE_SHAPES.includes(raw.shape) ? raw.shape : (previous ? previous.shape : 'auto');
       return {
         id,
         name,
         seats,
         zone,
+        shape,
         active: raw.active !== false,
         dirty: previous ? previous.dirty : raw.dirty === true,
         dirtyAt: previous ? previous.dirtyAt : Number.isFinite(Number(raw.dirtyAt)) ? Number(raw.dirtyAt) : null,

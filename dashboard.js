@@ -11,8 +11,24 @@
   ];
   let requests = [], connected = false, busy = false;
   let view = "all", historyType = "order", decliningId, noticeTimer, simulation = 0;
+  // Older iPads lack AbortSignal.timeout; fall back to a manual abort.
+  function fetchWithTimeout(url, options = {}, ms = 8000) {
+    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+      return fetch(url, { ...options, signal: AbortSignal.timeout(ms) });
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+    return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
+  }
   async function api(url, options = {}) {
-    const response = await fetch(url, { ...options, signal: AbortSignal.timeout(8000), headers: { "Content-Type": "application/json" } });
+    let response;
+    try {
+      response = await fetchWithTimeout(url, { ...options, headers: { "Content-Type": "application/json" } });
+    } catch (error) {
+      throw Error(error && error.name === "AbortError"
+        ? "The server is taking too long to answer. Check the connection and try again."
+        : "Cannot reach the restaurant server. Check the connection and try again.");
+    }
     if(response.status===401){location.replace("/login.html");throw Error("Staff sign-in required.");}
     const body = await response.json();
     if (!response.ok) throw new Error(body.error || "Could not save request.");
@@ -84,6 +100,7 @@
     $("#reservation-stat").textContent = requests.filter(r => r.status === "confirmed").length;
     $("#all-count").textContent = pending.length;
     const hostView = view === "host";
+    document.body.classList.toggle("host-mode", hostView);
     $("#host-count").textContent = requests.filter(r => r.type === "reservation" && ["confirmed","arrived"].includes(r.status)).length;
     $("#stats").hidden = hostView;
     $("#activity-panel").hidden = hostView;

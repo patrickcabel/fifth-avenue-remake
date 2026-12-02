@@ -105,7 +105,9 @@ if (reservationForm) {
         : data.message || `No times remain for this date. Please call ${phone}.`;
     } catch (error) {
       if (token !== loadToken) return;
-      slotStatus.textContent = `Available times could not load. Please call ${phone}.`;
+      // A network failure arrives as "Failed to fetch"/"Load failed". Never show
+      // that raw text to a guest; point them to the phone instead.
+      slotStatus.textContent = `Available times could not load right now. Please call ${phone} and we will find you a table.`;
     }
   };
 
@@ -176,7 +178,10 @@ if (reservationForm) {
       if (!response.ok) throw new Error(data.error || "The request could not be sent.");
       showSuccess(data, { name, phone: phoneInput, email });
     } catch (error) {
-      setError(error.message || `The request could not be sent. Please call ${phone}.`);
+      const networkFailure = !error || error.name === "TypeError" || /failed to fetch|load failed|networkerror/i.test(error.message || "");
+      setError(networkFailure
+        ? `We could not reach the reservation desk. Please try again or call ${phone}.`
+        : (error.message || `The request could not be sent. Please call ${phone}.`));
       loadSlots();
     } finally {
       submitting = false;

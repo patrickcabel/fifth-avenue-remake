@@ -13,7 +13,12 @@ function hostingConfig(env){
     if(env.RENDER==='true'&&url.protocol!=='https:')throw Error('STATIC_ORIGIN must use HTTPS in production.');
     staticOrigin=url.origin;
   }
-  const origins=new Set(['http://localhost:'+port,'http://127.0.0.1:'+port,...(publicOrigin?[publicOrigin]:[]),...(staticOrigin?[staticOrigin]:[])]);
+  // Extra same-Wi-Fi origins for iPad previews (for example
+  // ALLOWED_HOSTS="192.168.1.20:3000"). Accept a bare host:port or a full URL.
+  const extraOrigins=String(env.ALLOWED_HOSTS||'').split(',').map(entry=>entry.trim()).filter(Boolean).map(entry=>{
+    try{const url=new URL(/^[a-z]+:\/\//i.test(entry)?entry:'http://'+entry);return url.origin;}catch{throw Error('ALLOWED_HOSTS must be a host:port or URL.');}
+  });
+  const origins=new Set(['http://localhost:'+port,'http://127.0.0.1:'+port,...extraOrigins,...(publicOrigin?[publicOrigin]:[]),...(staticOrigin?[staticOrigin]:[])]);
   return {port,publicOrigin,staticOrigin,demoMode:env.DEMO_MODE==='true',allowedHosts:new Set([...origins].map(o=>new URL(o).host)),allowedOrigins:origins,databaseUrl:env.DATABASE_URL || null};
 }
 module.exports={hostingConfig};
