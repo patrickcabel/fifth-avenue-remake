@@ -7,23 +7,24 @@ const { localNow } = require('./reservation-validation.cjs');
 const FIFTH_AVENUE_FLOOR = {
   zones: ['Main Floor', 'Tatami'],
   tables: [
-    // The hand-drawn seatmap, read upright: kitchen at the bottom, door at
-    // the top, tatami room along the left wall. Tables 1–15 sit on the main
-    // floor, 16–19 are the four booths by the door, and the tatami room is 20.
+    // The hand-drawn seatmap, read upright: door at the top, kitchen at the
+    // bottom right, tatami room down the left wall. 5–8 sit by the door, 9–11
+    // and 13–15 flank the centre aisle, 1–4 run up the left column, 12 is below
+    // the aisle, 16–19 line the right wall, and the tatami room is 20.
     { id: 'TBL-1', name: '1', seats: 6, zone: 'Main Floor', shape: 'booth' },
-    { id: 'TBL-2', name: '2', seats: 2, zone: 'Main Floor', shape: 'round' },
+    { id: 'TBL-2', name: '2', seats: 2, zone: 'Main Floor', shape: 'square' },
     { id: 'TBL-3', name: '3', seats: 4, zone: 'Main Floor', shape: 'square' },
     { id: 'TBL-4', name: '4', seats: 4, zone: 'Main Floor', shape: 'square' },
     { id: 'TBL-5', name: '5', seats: 4, zone: 'Main Floor', shape: 'square' },
     { id: 'TBL-6', name: '6', seats: 4, zone: 'Main Floor', shape: 'square' },
     { id: 'TBL-7', name: '7', seats: 4, zone: 'Main Floor', shape: 'square' },
-    { id: 'TBL-8', name: '8', seats: 6, zone: 'Main Floor', shape: 'booth' },
-    { id: 'TBL-9', name: '9', seats: 6, zone: 'Main Floor', shape: 'booth' },
-    { id: 'TBL-10', name: '10', seats: 2, zone: 'Main Floor', shape: 'round' },
+    { id: 'TBL-8', name: '8', seats: 6, zone: 'Main Floor', shape: 'square' },
+    { id: 'TBL-9', name: '9', seats: 6, zone: 'Main Floor', shape: 'square' },
+    { id: 'TBL-10', name: '10', seats: 2, zone: 'Main Floor', shape: 'square' },
     { id: 'TBL-11', name: '11', seats: 4, zone: 'Main Floor', shape: 'square' },
     { id: 'TBL-12', name: '12', seats: 4, zone: 'Main Floor', shape: 'square' },
-    { id: 'TBL-13', name: '13', seats: 2, zone: 'Main Floor', shape: 'round' },
-    { id: 'TBL-14', name: '14', seats: 2, zone: 'Main Floor', shape: 'round' },
+    { id: 'TBL-13', name: '13', seats: 2, zone: 'Main Floor', shape: 'square' },
+    { id: 'TBL-14', name: '14', seats: 2, zone: 'Main Floor', shape: 'square' },
     { id: 'TBL-15', name: '15', seats: 4, zone: 'Main Floor', shape: 'square' },
     { id: 'TBL-16', name: '16', seats: 4, zone: 'Main Floor', shape: 'booth' },
     { id: 'TBL-17', name: '17', seats: 4, zone: 'Main Floor', shape: 'booth' },

@@ -845,7 +845,7 @@ body.host-mode dialog .eyebrow { color: var(--hs-gold); }
 .floor-paper {
   position: relative;
   width: min(100%, 660px);
-  aspect-ratio: 660 / 760;
+  aspect-ratio: 660 / 820;
   margin: 2px auto 6px;
   border: 1px solid var(--hs-gold-line);
   border-radius: 18px;
@@ -872,8 +872,8 @@ body.host-mode dialog .eyebrow { color: var(--hs-gold); }
 .floor-paper-hint { right: 16px; letter-spacing: .14em; font-weight: 600; color: rgba(191, 174, 156, .66); }
 
 .floor-door {
-  position: absolute; top: 0; left: 50%; transform: translateX(-50%);
-  width: 17%; height: 5.4%; z-index: 2;
+  position: absolute; top: 0; left: 41%; transform: translateX(-50%);
+  width: 16%; height: 5.4%; z-index: 2;
   border: 1px solid rgba(201, 168, 106, .38); border-top: 0;
   border-radius: 0 0 10px 10px;
   display: flex; align-items: flex-end; justify-content: center;
@@ -883,7 +883,7 @@ body.host-mode dialog .eyebrow { color: var(--hs-gold); }
   color: rgba(231, 208, 160, .75); pointer-events: none;
 }
 .floor-kitchen {
-  position: absolute; left: 16%; width: 46%; bottom: 1.8%; height: 8.4%; z-index: 2;
+  position: absolute; left: 60%; width: 32%; bottom: 1.8%; height: 8.4%; z-index: 2;
   border: 1px dashed rgba(201, 168, 106, .3); border-radius: 12px;
   display: flex; align-items: center; justify-content: center;
   background: repeating-linear-gradient(135deg, rgba(201, 168, 106, .045) 0 7px, transparent 7px 15px);
@@ -891,7 +891,7 @@ body.host-mode dialog .eyebrow { color: var(--hs-gold); }
   color: rgba(231, 208, 160, .64); pointer-events: none;
 }
 .floor-divider {
-  position: absolute; left: 60.4%; top: 22%; height: 62%; z-index: 1;
+  position: absolute; left: 53.5%; top: 31%; height: 38%; z-index: 1;
   border-left: 1px dashed rgba(201, 168, 106, .3); pointer-events: none;
 }
 .floor-divider::before, .floor-divider::after {
@@ -938,13 +938,29 @@ body.host-mode dialog .eyebrow { color: var(--hs-gold); }
 .floor-paper .table-note { top: 4px; right: 26px; }
 .floor-paper .table-note svg { width: 10px; height: 10px; }
 
+/* A party seated across several tables reads as one group: each tile gets a
+   dashed ring and the floor draws a link between their centres. */
+.floor-links {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  z-index: 3; pointer-events: none; overflow: visible;
+}
+.floor-links line {
+  stroke: rgba(231, 208, 160, .5); stroke-width: 1.4;
+  stroke-dasharray: 4 5; stroke-linecap: round;
+}
+.floor-paper .host-table.combined {
+  outline: 1px dashed rgba(231, 208, 160, .62);
+  outline-offset: -5px;
+}
+.floor-paper .table-group-tag { color: var(--hs-gold-soft); font-weight: 700; }
+
 /* The extra-tables fallback should never look like part of the paper map. */
 .floor-paper + .host-zone { margin-top: 26px; }
 
 /* On tablet-height screens, shrink the paper just enough to keep every table
    above the seating dock without turning the labels into dust. */
 @media (min-height: 800px) {
-  .floor-paper { width: min(100%, calc((100dvh - 210px) * 0.868421), 660px); }
+  .floor-paper { width: min(100%, calc((100dvh - 210px) * 0.804878), 660px); }
 }
 
 @media (max-width: 560px) {

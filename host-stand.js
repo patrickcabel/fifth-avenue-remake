@@ -8,32 +8,35 @@
   const SHAPES = ["auto", "round", "hex", "square", "booth"];
   const SHAPE_LABELS = { auto: "Auto", round: "Round", hex: "Hexagon", square: "Square", booth: "Booth" };
   const OFFSETS = [0, 14, 4, 22, 8, 18, 2, 12];
-  // Positions are percentages of the portrait floor canvas, read from the
-  // hand-drawn seatmap: door at the top, kitchen at the bottom, tatami left.
+  // Positions are percentages of the portrait floor canvas, read straight off
+  // the hand-drawn seatmap: door at the top, kitchen bottom right, tatami room
+  // down the left wall. Numbers keep the paper's order, not a generic grid.
   const FLOOR_LAYOUT = {
-    // Three columns of five on the main floor, with the aisle kept open.
-    "TBL-1": { x: 30, y: 26.8, w: 13.6, h: 8.4 },
-    "TBL-2": { x: 50.3, y: 27.2, w: 8.8, h: 7.8 },
-    "TBL-3": { x: 70.8, y: 26.8, w: 11.2, h: 8.2 },
-    "TBL-4": { x: 30.4, y: 39.6, w: 11.2, h: 8.2 },
-    "TBL-5": { x: 49.7, y: 40.1, w: 11.2, h: 8.2 },
-    "TBL-6": { x: 70.4, y: 39.6, w: 11.2, h: 8.2 },
-    "TBL-7": { x: 30, y: 52.6, w: 11.2, h: 8.2 },
-    "TBL-8": { x: 50.4, y: 53, w: 13.6, h: 8.4 },
-    "TBL-9": { x: 70.2, y: 52.6, w: 13.6, h: 8.4 },
-    "TBL-10": { x: 30.3, y: 65.6, w: 8.8, h: 7.8 },
-    "TBL-11": { x: 50, y: 66, w: 11.2, h: 8.2 },
-    "TBL-12": { x: 70.6, y: 65.6, w: 11.2, h: 8.2 },
-    "TBL-13": { x: 30, y: 78.6, w: 8.8, h: 7.8 },
-    "TBL-14": { x: 50.3, y: 79, w: 8.8, h: 7.8 },
-    "TBL-15": { x: 70.4, y: 78.6, w: 11.2, h: 8.2 },
-    // Booths along the door wall, two either side of the entrance.
-    "TBL-16": { x: 14, y: 12.5, w: 11.2, h: 10.8 },
-    "TBL-17": { x: 33, y: 12.5, w: 11.2, h: 10.8 },
-    "TBL-18": { x: 67.5, y: 12.5, w: 11.2, h: 10.8 },
-    "TBL-19": { x: 86, y: 12.5, w: 11.2, h: 10.8 },
-    // The tatami room runs down the left wall.
-    "TBL-20": { x: 9.5, y: 36, w: 10.5, h: 23 },
+    // 5–8 sit in a row either side of the door.
+    "TBL-5": { x: 19, y: 16, w: 9, h: 8.5 },
+    "TBL-6": { x: 29, y: 16, w: 8, h: 8.5 },
+    "TBL-7": { x: 54, y: 16, w: 8, h: 8.5 },
+    "TBL-8": { x: 65.5, y: 16, w: 8, h: 8.5 },
+    // The left column reads 4, 3, 2 down from the door, with long table 1 at
+    // the bottom and the tatami room outside it against the wall.
+    "TBL-4": { x: 24, y: 43, w: 14, h: 7.5 },
+    "TBL-3": { x: 24, y: 51.5, w: 14, h: 7.5 },
+    "TBL-2": { x: 25, y: 59.5, w: 14, h: 7.5 },
+    "TBL-1": { x: 20, y: 76, w: 9, h: 19 },
+    "TBL-20": { x: 8, y: 25.5, w: 10, h: 25 },
+    // The centre aisle separates 9–11 from 13–15.
+    "TBL-9": { x: 47, y: 40, w: 8, h: 12 },
+    "TBL-10": { x: 49.5, y: 53.5, w: 8, h: 12 },
+    "TBL-11": { x: 51, y: 64.5, w: 7, h: 7.5 },
+    "TBL-13": { x: 61, y: 37, w: 7.5, h: 7.5 },
+    "TBL-14": { x: 62.5, y: 46, w: 10, h: 7.5 },
+    "TBL-15": { x: 63.5, y: 57, w: 7.5, h: 7.5 },
+    "TBL-12": { x: 52.5, y: 77, w: 7.5, h: 7.5 },
+    // 16–19 are the four wide booths along the right wall, 19 at the top.
+    "TBL-19": { x: 80, y: 35.5, w: 15, h: 7.5 },
+    "TBL-18": { x: 80, y: 45, w: 15, h: 7.5 },
+    "TBL-17": { x: 81, y: 55.5, w: 15, h: 7.5 },
+    "TBL-16": { x: 81, y: 66.5, w: 15, h: 7.5 },
   };
   let snapshot = null;
   let loading = false;
@@ -388,15 +391,27 @@
     const seats = '<span class="table-seats" title="' + esc(table.seats) + ' seats"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3"/><path d="M6.5 21c.4-4 2.7-6.2 5.5-6.2s5.1 2.2 5.5 6.2"/></svg>' + esc(table.seats) + "</span>";
     const guestBadge = seated ? '<span class="table-guests" title="' + esc(party.guests) + ' guests">' + esc(party.guests) + "</span>" : "";
     const noteDot = seated && party.note ? '<span class="table-note" title="Guest note">' + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6a3 3 0 014 4l-7 7a4.5 4.5 0 01-6.5-6.5l7-7"/></svg>' + "</span>" : "";
+    // A party can span several tables. Name the whole group on every tile so
+    // hosts can see at a glance that 4 and 5 belong to the same visit.
+    const groupNames = seated && Array.isArray(party.tableIds) && party.tableIds.length > 1
+      ? party.tableIds.map((id) => tableById(id)?.name || id)
+      : [];
+    const combined = groupNames.length > 1;
+    const groupLabel = combined ? groupNames.join(" + ") : "";
+    const timer = combined
+      ? '<span class="table-group-tag">' + esc(groupLabel) + "</span> " + esc(turnText(party))
+      : esc(turnText(party));
     const content = seated
-      ? seats + guestBadge + noteDot + '<strong class="table-name">' + esc(table.name) + '</strong><span class="table-party">' + esc(firstName(party.name)) + '</span><span class="table-timer ' + turnClass(party) + '">' + esc(turnText(party)) + "</span>"
+      ? seats + guestBadge + noteDot + '<strong class="table-name">' + esc(table.name) + '</strong><span class="table-party">' + esc(firstName(party.name)) + '</span><span class="table-timer ' + turnClass(party) + '">' + timer + "</span>"
       : seats + '<strong class="table-name">' + esc(table.name) + '</strong><span class="table-meta">' + esc(table.status === "dirty" ? "Dirty" : table.status === "inactive" ? "Off" : "Open") + "</span>";
-    const label = seated ? table.name + ", " + table.seats + " seats, " + party.name + " seated" : table.name + ", " + table.seats + " seats, " + table.status;
+    const label = seated
+      ? table.name + ", " + table.seats + " seats, " + party.name + (combined ? " seated across tables " + groupLabel : " seated")
+      : table.name + ", " + table.seats + " seats, " + table.status;
     const roomClass = position && table.id === "TBL-20" ? " tatami-tile" : "";
     const style = position
       ? "--x:" + position.x + "%;--y:" + position.y + "%;--w:" + position.w + "%;--h:" + position.h + "%"
       : "--offset:" + offset + "px";
-    return '<div class="table-wrap' + (position ? " floor-table" : "") + '" style="' + style + '"><article class="host-table ' + shape + " " + size + zoneTone + roomClass + " status-" + esc(table.status) + selectedClass + '" data-table-id="' + esc(table.id) + '" data-status="' + esc(table.status) + '" tabindex="0" aria-label="' + esc(label) + '">' + content + "</article></div>";
+    return '<div class="table-wrap' + (position ? " floor-table" : "") + '" style="' + style + '"><article class="host-table ' + shape + " " + size + zoneTone + roomClass + " status-" + esc(table.status) + (combined ? " combined" : "") + selectedClass + '" data-table-id="' + esc(table.id) + '" data-status="' + esc(table.status) + '" tabindex="0" aria-label="' + esc(label) + '">' + content + "</article></div>";
   }
 
   function floorPosition(table) {
@@ -415,12 +430,31 @@
 
   function renderPaperFloor(tables) {
     const open = tables.filter((table) => table.status === "open").length;
-    return '<div class="floor-paper" role="group" aria-label="Fifth Avenue floor plan. Door at the top, kitchen at the bottom, tatami room on the left.">' +
+    const groups = new Map();
+    for (const table of tables) {
+      if (table.status !== "seated" || !table.party) continue;
+      const ids = table.party.tableIds || [];
+      if (ids.length < 2) continue;
+      const key = table.party.kind + ":" + table.party.id;
+      if (!groups.has(key)) groups.set(key, ids);
+    }
+    const links = [];
+    for (const ids of groups.values()) {
+      const points = ids.map((id) => FLOOR_LAYOUT[id]).filter(Boolean);
+      for (let index = 1; index < points.length; index += 1) {
+        links.push('<line x1="' + points[index - 1].x + '" y1="' + points[index - 1].y + '" x2="' + points[index].x + '" y2="' + points[index].y + '" vector-effect="non-scaling-stroke" />');
+      }
+    }
+    const linkLayer = links.length
+      ? '<svg class="floor-links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + links.join("") + "</svg>"
+      : "";
+    return '<div class="floor-paper" role="group" aria-label="Fifth Avenue floor plan. Door at the top, kitchen at the bottom right, tatami room on the left.">' +
       '<div class="floor-paper-title">Main floor</div>' +
       '<div class="floor-paper-hint">' + esc(open) + " open · " + esc(tables.length) + ' tables</div>' +
       '<div class="floor-door" aria-hidden="true">Door</div>' +
       '<div class="floor-kitchen" aria-hidden="true">Kitchen</div>' +
       '<div class="floor-divider" aria-hidden="true"></div>' +
+      linkLayer +
       tables.map((table, index) => tableCard(table, index, floorPosition(table))).join("") +
       "</div>";
   }
@@ -573,9 +607,11 @@
     const partyInfo = seated
       ? '<div class="host-detail-party"><span class="seat-avatar tone-' + toneFor(table.party.id) + '">' + esc(table.party.guests) + '</span><div><strong>' + esc(table.party.name) + '</strong><span>' + esc(table.party.kind === "waitlist" ? "Walk-in" : "Reservation") + " · " + esc(table.party.guests) + " guests</span></div></div>"
       : "";
+    const groupTables = seated ? table.party.assignedTables || [] : [];
+    const groupMeta = groupTables.length > 1 ? "<span>Tables " + esc(groupTables.join(" + ")) + "</span>" : "";
     body.innerHTML = '<div class="host-detail-head"><div><p class="host-detail-eyebrow">' + esc(table.zone) + '</p><h3 id="host-detail-title">Table ' + esc(table.name) + "</h3></div>" +
       '<span class="host-detail-status status-' + esc(table.status) + '">' + esc(tableStatusLabel(table)) + "</span></div>" +
-      '<div class="host-detail-meta"><span>' + esc(table.seats) + " seats</span>" + (seated ? "<span>" + esc(turnText(table.party)) + "</span>" : "") + "</div>" +
+      '<div class="host-detail-meta"><span>' + esc(table.seats) + " seats</span>" + (seated ? "<span>" + esc(turnText(table.party)) + "</span>" + groupMeta : "") + "</div>" +
       partyInfo + '<p id="host-detail-error" class="detail-note detail-error" role="status"></p><div class="host-detail-actions">' + rows.join("") + "</div>";
   }
 

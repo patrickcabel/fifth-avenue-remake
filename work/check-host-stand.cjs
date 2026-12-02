@@ -6,6 +6,8 @@ const { localNow } = require('../reservation-validation.cjs');
 const { ReservationRules } = require('../reservation-rules.cjs');
 const { LEGACY_PLACEHOLDER_TABLE_IDS } = require('../host-store.cjs');
 
+const floorSource = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'host-stand.js'), 'utf8');
+
 const dir = fs.mkdtempSync(path.join(__dirname, 'store-test-host-'));
 const file = path.join(dir, 'requests.json');
 const today = localNow().slice(0, 10);
@@ -37,7 +39,8 @@ function reservation(overrides = {}) {
 const store = new ServiceStore(file);
 
 try {
-  // Fifth Avenue seatmap: 15 main-floor tables, four door booths, one tatami room.
+  // Fifth Avenue seatmap: 15 main-floor tables, four right-wall booths, one
+  // tatami room. Numbers follow the hand-drawn paper.
   const defaults = store.hostSnapshot(today);
   assert.equal(defaults.tables.length, 20);
   assert.equal(defaults.zones.length, 2);
@@ -45,7 +48,14 @@ try {
   assert.equal(defaults.floorRevision, 0);
   assert.equal(table('TBL-1').seats, 6);
   assert.equal(table('TBL-19').seats, 4);
+  assert.equal(table('TBL-19').zone, 'Main Floor');
   assert.equal(table('TBL-20').name, 'Tatami');
+  assert.equal(table('TBL-20').zone, 'Tatami');
+  // The rendered floor keeps the hand-drawn arrangement, not a generic grid.
+  assert.ok(floorSource.includes('"TBL-5": { x: 19, y: 16'), 'Tables 5-8 sit in a row either side of the door.');
+  assert.ok(floorSource.includes('"TBL-16": { x: 81, y: 66.5'), 'Booths 16-19 line the right wall, 19 at the top.');
+  assert.ok(floorSource.includes('"TBL-1": { x: 20, y: 76'), 'Long table 1 anchors the bottom left.');
+  assert.ok(floorSource.includes('"TBL-20": { x: 8, y: 25.5'), 'The tatami room runs down the left wall.');
 
   const layout = store.hostUpdateLayout({
     revision: 0,

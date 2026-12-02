@@ -225,9 +225,10 @@ With two-hour bookings, the latest start is 19:00. Staff can set a
 same-day window or mark a day closed. The full two-hour booking must fit inside
 the window. Existing bookings are flagged rather than cancelled when rules change.
 No overnight windows are implemented. Individual tables, seats, and zones live on
-the host stand. The floor matches the hand-drawn seatmap: tables 1–15 on the main
-floor, booths 16–19 by the door, and the 20-seat tatami room. Names, seats, shapes,
-and zones stay editable from the floor plan dialog.
+the host stand. The floor matches the hand-drawn seatmap: 5–8 by the door, 9–11
+and 13–15 flanking the centre aisle, 1–4 up the left column, 12 below the aisle,
+booths 16–19 along the right wall, and the 20-seat tatami room. Names, seats,
+shapes, and zones stay editable from the floor plan dialog.
 
 Confirmed reservations not marked arrived are automatically cancelled after
 15 minutes, with a saved cancellation reason and event in History. The server
