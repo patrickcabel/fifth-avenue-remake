@@ -8,31 +8,35 @@
   const SHAPES = ["auto", "round", "hex", "square", "booth"];
   const SHAPE_LABELS = { auto: "Auto", round: "Round", hex: "Hexagon", square: "Square", booth: "Booth" };
   const OFFSETS = [0, 14, 4, 22, 8, 18, 2, 12];
-  // Positions are percentages of the portrait floor canvas. Tables sit on an
-  // even grid: aligned rows/columns, uniform spacing, equal cell size. Table
-  // shapes, seat counts and status styling are unchanged. Door at the top,
-  // kitchen bottom right.
+  // Positions are percentages of the portrait floor canvas, read straight off
+  // the hand-drawn seatmap: door at the top, kitchen bottom right, tatami room
+  // down the left wall. Numbers keep the paper's order, not a generic grid.
   const FLOOR_LAYOUT = {
-    "TBL-1": { x: 12, y: 24, w: 18, h: 11 },
-    "TBL-2": { x: 36, y: 24, w: 18, h: 11 },
-    "TBL-3": { x: 60, y: 24, w: 18, h: 11 },
-    "TBL-4": { x: 84, y: 24, w: 18, h: 11 },
-    "TBL-5": { x: 12, y: 38, w: 18, h: 11 },
-    "TBL-6": { x: 36, y: 38, w: 18, h: 11 },
-    "TBL-7": { x: 60, y: 38, w: 18, h: 11 },
-    "TBL-8": { x: 84, y: 38, w: 18, h: 11 },
-    "TBL-9": { x: 12, y: 52, w: 18, h: 11 },
-    "TBL-10": { x: 36, y: 52, w: 18, h: 11 },
-    "TBL-11": { x: 60, y: 52, w: 18, h: 11 },
-    "TBL-12": { x: 84, y: 52, w: 18, h: 11 },
-    "TBL-13": { x: 12, y: 66, w: 18, h: 11 },
-    "TBL-14": { x: 36, y: 66, w: 18, h: 11 },
-    "TBL-15": { x: 60, y: 66, w: 18, h: 11 },
-    "TBL-16": { x: 84, y: 66, w: 18, h: 11 },
-    "TBL-17": { x: 12, y: 80, w: 18, h: 11 },
-    "TBL-18": { x: 36, y: 80, w: 18, h: 11 },
-    "TBL-19": { x: 60, y: 80, w: 18, h: 11 },
-    "TBL-20": { x: 84, y: 80, w: 18, h: 11 },
+    // 5–8 sit in a row either side of the door.
+    "TBL-5": { x: 19, y: 16, w: 9, h: 8.5 },
+    "TBL-6": { x: 29, y: 16, w: 8, h: 8.5 },
+    "TBL-7": { x: 54, y: 16, w: 8, h: 8.5 },
+    "TBL-8": { x: 65.5, y: 16, w: 8, h: 8.5 },
+    // The left column reads 4, 3, 2 down from the door, with long table 1 at
+    // the bottom and the tatami room outside it against the wall.
+    "TBL-4": { x: 24, y: 43, w: 14, h: 7.5 },
+    "TBL-3": { x: 24, y: 51.5, w: 14, h: 7.5 },
+    "TBL-2": { x: 25, y: 59.5, w: 14, h: 7.5 },
+    "TBL-1": { x: 20, y: 76, w: 9, h: 19 },
+    "TBL-20": { x: 8, y: 25.5, w: 10, h: 25 },
+    // The centre aisle separates 9–11 from 13–15.
+    "TBL-9": { x: 47, y: 40, w: 8, h: 12 },
+    "TBL-10": { x: 49.5, y: 53.5, w: 8, h: 12 },
+    "TBL-11": { x: 51, y: 66.5, w: 7, h: 7.5 },
+    "TBL-13": { x: 61, y: 37, w: 7.5, h: 7.5 },
+    "TBL-14": { x: 62.5, y: 46, w: 10, h: 7.5 },
+    "TBL-15": { x: 63.5, y: 57, w: 7.5, h: 7.5 },
+    "TBL-12": { x: 52.5, y: 77, w: 7.5, h: 7.5 },
+    // 16–19 are the four wide booths along the right wall, 19 at the top.
+    "TBL-19": { x: 80, y: 35.5, w: 15, h: 7.5 },
+    "TBL-18": { x: 80, y: 45, w: 15, h: 7.5 },
+    "TBL-17": { x: 81, y: 55.5, w: 15, h: 7.5 },
+    "TBL-16": { x: 81, y: 66.5, w: 15, h: 7.5 },
   };
   let snapshot = null;
   let loading = false;
@@ -444,7 +448,7 @@
     const linkLayer = links.length
       ? '<svg class="floor-links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + links.join("") + "</svg>"
       : "";
-    return '<div class="floor-paper" role="group" aria-label="Fifth Avenue floor plan. Tables sit on an even grid. Door at the top, kitchen at the bottom right.">' +
+    return '<div class="floor-paper" role="group" aria-label="Fifth Avenue floor plan. Door at the top, kitchen at the bottom right, tatami room on the left.">' +
       '<div class="floor-paper-title">Main floor</div>' +
       '<div class="floor-paper-hint">' + esc(open) + " open · " + esc(tables.length) + ' tables</div>' +
       '<div class="floor-door" aria-hidden="true">Door</div>' +

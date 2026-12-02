@@ -51,12 +51,11 @@ try {
   assert.equal(table('TBL-19').zone, 'Main Floor');
   assert.equal(table('TBL-20').name, 'Tatami');
   assert.equal(table('TBL-20').zone, 'Tatami');
-  // Even grid: every table sits on aligned rows/columns with uniform spacing
-  // and equal cell size; shape, seat count and status styling are unchanged.
-  const gridEntries = [...floorSource.matchAll(/"(TBL-\d+)":\s*\{\s*x:\s*([\d.]+),\s*y:\s*([\d.]+),\s*w:\s*([\d.]+),\s*h:\s*([\d.]+)\s*\}/g)];
-  assert.equal(gridEntries.length, 20, 'Every table sits on the floor grid.');
-  assert.equal(new Set(gridEntries.map((entry) => entry[4])).size, 1, 'Uniform table width.');
-  assert.equal(new Set(gridEntries.map((entry) => entry[5])).size, 1, 'Uniform table height.');
+  // The rendered floor keeps the hand-drawn arrangement, not a generic grid.
+  assert.ok(floorSource.includes('"TBL-5": { x: 19, y: 16'), 'Tables 5-8 sit in a row either side of the door.');
+  assert.ok(floorSource.includes('"TBL-16": { x: 81, y: 66.5'), 'Booths 16-19 line the right wall, 19 at the top.');
+  assert.ok(floorSource.includes('"TBL-1": { x: 20, y: 76'), 'Long table 1 anchors the bottom left.');
+  assert.ok(floorSource.includes('"TBL-20": { x: 8, y: 25.5'), 'The tatami room runs down the left wall.');
 
   const layout = store.hostUpdateLayout({
     revision: 0,
