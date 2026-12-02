@@ -214,6 +214,11 @@
       render();
     } finally {
       loading = false;
+      // render() ran while loading was still true, which left the floor
+      // marked busy and made every button untappable. Clear it once the
+      // request has actually settled.
+      const stand = $("#host-stand");
+      if (stand) stand.classList.toggle("is-busy", busy);
     }
   }
 
