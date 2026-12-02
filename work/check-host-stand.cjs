@@ -52,7 +52,13 @@ try {
   assert.equal(table('TBL-20').name, 'Tatami');
   assert.equal(table('TBL-20').zone, 'Tatami');
   // The rendered floor keeps the hand-drawn arrangement, not a generic grid.
-  assert.ok(floorSource.includes('"TBL-5": { x: 19, y: 16'), 'Tables 5-8 sit in a row either side of the door.');
+  // 5-8 sit in a tighter row either side of the door; 9-12 are aligned in one
+  // vertical line (x=47) at the centre.
+  assert.ok(floorSource.includes('"TBL-5": { x: 20.5, y: 16'), 'Tables 5-8 sit in a tighter row either side of the door.');
+  assert.ok(floorSource.includes('"TBL-9": { x: 47, y: 40'), 'Table 9 anchors the centre column.');
+  assert.ok(floorSource.includes('"TBL-10": { x: 47, y: 53.5'), 'Table 10 aligns with 9.');
+  assert.ok(floorSource.includes('"TBL-11": { x: 47, y: 66.5'), 'Table 11 aligns with 9.');
+  assert.ok(floorSource.includes('"TBL-12": { x: 47, y: 77'), 'Table 12 aligns with 9.');
   assert.ok(floorSource.includes('"TBL-16": { x: 81, y: 66.5'), 'Booths 16-19 line the right wall, 19 at the top.');
   assert.ok(floorSource.includes('"TBL-1": { x: 20, y: 76'), 'Long table 1 anchors the bottom left.');
   assert.ok(floorSource.includes('"TBL-20": { x: 8, y: 25.5'), 'The tatami room runs down the left wall.');
