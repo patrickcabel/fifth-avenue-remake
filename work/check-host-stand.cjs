@@ -59,8 +59,8 @@ try {
   assert.ok(floorSource.includes('"TBL-10": { x: 47, y: 53.5'), 'Table 10 aligns with 9.');
   assert.ok(floorSource.includes('"TBL-11": { x: 47, y: 66.5'), 'Table 11 aligns with 9.');
   assert.ok(floorSource.includes('"TBL-12": { x: 47, y: 77'), 'Table 12 aligns with 9.');
-  assert.ok(floorSource.includes('"TBL-16": { x: 81, y: 66.5'), 'Booths 16-19 line the right wall, 19 at the top.');
-  assert.ok(floorSource.includes('"TBL-1": { x: 20, y: 76'), 'Long table 1 anchors the bottom left.');
+  assert.ok(floorSource.includes('"TBL-16": { x: 80, y: 64'), 'Booths 16-19 share one x line, uniformly spaced.');
+  assert.ok(floorSource.includes('"TBL-1": { x: 24, y: 76'), 'Table 1 shares the left column, at the bottom.');
   assert.ok(floorSource.includes('"TBL-20": { x: 8, y: 25.5'), 'The tatami room runs down the left wall.');
 
   const layout = store.hostUpdateLayout({
