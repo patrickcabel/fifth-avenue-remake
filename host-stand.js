@@ -20,18 +20,18 @@
     // The left column reads 4, 3, 2 down from the door, with long table 1 at
     // the bottom and the tatami room outside it against the wall.
     "TBL-4": { x: 24, y: 43, w: 14, h: 7.5 },
-    "TBL-3": { x: 24, y: 51.5, w: 14, h: 7.5 },
-    "TBL-2": { x: 24, y: 59.5, w: 14, h: 7.5 },
-    "TBL-1": { x: 24, y: 76, w: 9, h: 19 },
+    "TBL-3": { x: 24, y: 52.5, w: 14, h: 7.5 },
+    "TBL-2": { x: 24, y: 62, w: 14, h: 7.5 },
+    "TBL-1": { x: 24, y: 77.25, w: 9, h: 19 },
     "TBL-20": { x: 8, y: 25.5, w: 10, h: 25 },
     // The centre aisle separates 9–11 from 13–15.
     "TBL-9": { x: 47, y: 40, w: 8, h: 12 },
-    "TBL-10": { x: 47, y: 53.5, w: 8, h: 12 },
-    "TBL-11": { x: 47, y: 66.5, w: 7, h: 7.5 },
-    "TBL-13": { x: 61, y: 37, w: 7.5, h: 7.5 },
-    "TBL-14": { x: 62.5, y: 46, w: 10, h: 7.5 },
-    "TBL-15": { x: 63.5, y: 57, w: 7.5, h: 7.5 },
-    "TBL-12": { x: 47, y: 77, w: 7.5, h: 7.5 },
+    "TBL-10": { x: 47, y: 54, w: 8, h: 12 },
+    "TBL-11": { x: 47, y: 65.75, w: 7, h: 7.5 },
+    "TBL-13": { x: 62.5, y: 37, w: 7.5, h: 7.5 },
+    "TBL-14": { x: 62.5, y: 46.5, w: 10, h: 7.5 },
+    "TBL-15": { x: 62.5, y: 56, w: 7.5, h: 7.5 },
+    "TBL-12": { x: 47, y: 75.25, w: 7.5, h: 7.5 },
     // 16-19 are the four wide booths along the right wall, 19 at the top.
     // They share one x line, with uniform spacing matching 18/19.
     "TBL-19": { x: 80, y: 35.5, w: 15, h: 7.5 },
