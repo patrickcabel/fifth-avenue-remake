@@ -4,6 +4,7 @@ const path = require('node:path');
 const { ServiceStore } = require('../service-store.cjs');
 const { localNow } = require('../reservation-validation.cjs');
 const { ReservationRules } = require('../reservation-rules.cjs');
+const { LEGACY_PLACEHOLDER_TABLE_IDS } = require('../host-store.cjs');
 
 const dir = fs.mkdtempSync(path.join(__dirname, 'store-test-host-'));
 const file = path.join(dir, 'requests.json');
@@ -36,14 +37,15 @@ function reservation(overrides = {}) {
 const store = new ServiceStore(file);
 
 try {
-  // Placeholder inventory and durable floor layout.
+  // Fifth Avenue seatmap: 15 main-floor tables, four door booths, one tatami room.
   const defaults = store.hostSnapshot(today);
-  assert.equal(defaults.tables.length, 30);
-  assert.equal(defaults.zones.length, 5);
-  assert.equal(defaults.summary.openTables, 30);
+  assert.equal(defaults.tables.length, 20);
+  assert.equal(defaults.zones.length, 2);
+  assert.equal(defaults.summary.openTables, 20);
   assert.equal(defaults.floorRevision, 0);
-  assert.equal(table('TBL-W1').seats, 2);
-  assert.equal(table('TBL-D13').seats, 8);
+  assert.equal(table('TBL-1').seats, 6);
+  assert.equal(table('TBL-19').seats, 4);
+  assert.equal(table('TBL-20').name, 'Tatami');
 
   const layout = store.hostUpdateLayout({
     revision: 0,
@@ -173,6 +175,30 @@ try {
   assert.equal(persisted.tables.length, 5);
   assert.ok(persisted.waitlist.some((entry) => entry.id === walkin.id && entry.status === 'completed'));
   assert.equal(persisted.waitlist.find((entry) => entry.id === second.id).status, 'cancelled');
+
+  // The untouched 30-table demo floor is replaced by the real seatmap once.
+  const migrationDir = fs.mkdtempSync(path.join(__dirname, 'store-test-floor-'));
+  const legacyTables = LEGACY_PLACEHOLDER_TABLE_IDS.map((id) => ({
+    id,
+    name: id.replace('TBL-', ''),
+    seats: 2,
+    zone: 'Window',
+    shape: 'auto',
+    active: true,
+    dirty: false,
+    dirtyAt: null,
+  }));
+  fs.writeFileSync(
+    path.join(migrationDir, 'host-state.json'),
+    JSON.stringify({ revision: 0, zones: ['Window'], tables: legacyTables, waitlist: [], updatedAt: null })
+  );
+  const migrated = new ServiceStore(path.join(migrationDir, 'requests.json'));
+  assert.equal(migrated.host.get().tables.length, 30);
+  migrated.ready();
+  assert.equal(migrated.host.get().tables.length, 20);
+  assert.equal(migrated.host.get().tables.find((item) => item.id === 'TBL-20').name, 'Tatami');
+  assert.deepEqual(migrated.host.get().zones, ['Main Floor', 'Tatami']);
+  fs.rmSync(migrationDir, { recursive: true, force: true });
 
   console.log('PASS: host floor layout, table combinations, drag seating model, turn state, waitlist, persistence and capacity');
 } finally {

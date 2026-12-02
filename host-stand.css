@@ -838,3 +838,120 @@ body.host-mode dialog .eyebrow { color: var(--hs-gold); }
     transition-duration: .001ms !important;
   }
 }
+
+/* ---------- Hand-drawn seatmap ---------- */
+/* A portrait floor canvas keeps the paper's arrangement: door at the top,
+   kitchen at the bottom and the tatami room down the left wall. */
+.floor-paper {
+  position: relative;
+  width: min(100%, 660px);
+  aspect-ratio: 660 / 760;
+  margin: 2px auto 6px;
+  border: 1px solid var(--hs-gold-line);
+  border-radius: 18px;
+  overflow: hidden;
+  background-color: #14110f;
+  background-image:
+    radial-gradient(120% 80% at 50% 0%, rgba(201, 168, 106, .075), transparent 60%),
+    radial-gradient(90% 70% at 50% 100%, rgba(182, 90, 69, .05), transparent 65%),
+    linear-gradient(rgba(201, 168, 106, .045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(201, 168, 106, .045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 10% 10%, 10% 10%;
+  box-shadow: inset 0 0 90px rgba(0, 0, 0, .42), 0 26px 60px rgba(0, 0, 0, .3);
+}
+.floor-paper::after {
+  content: ""; position: absolute; inset: 9px; border: 1px solid rgba(201, 168, 106, .1);
+  border-radius: 12px; pointer-events: none;
+}
+.floor-paper-title, .floor-paper-hint {
+  position: absolute; top: 12px; z-index: 3;
+  font-size: 8px; font-weight: 700; letter-spacing: .24em; text-transform: uppercase;
+  color: rgba(231, 208, 160, .7); pointer-events: none;
+}
+.floor-paper-title { left: 16px; }
+.floor-paper-hint { right: 16px; letter-spacing: .14em; font-weight: 600; color: rgba(191, 174, 156, .66); }
+
+.floor-door {
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+  width: 17%; height: 5.4%; z-index: 2;
+  border: 1px solid rgba(201, 168, 106, .38); border-top: 0;
+  border-radius: 0 0 10px 10px;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding-bottom: 5px;
+  background: linear-gradient(180deg, rgba(201, 168, 106, .12), transparent);
+  font-size: 8px; font-weight: 700; letter-spacing: .26em; text-transform: uppercase;
+  color: rgba(231, 208, 160, .75); pointer-events: none;
+}
+.floor-kitchen {
+  position: absolute; left: 16%; width: 46%; bottom: 1.8%; height: 8.4%; z-index: 2;
+  border: 1px dashed rgba(201, 168, 106, .3); border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  background: repeating-linear-gradient(135deg, rgba(201, 168, 106, .045) 0 7px, transparent 7px 15px);
+  font-size: 8.5px; font-weight: 700; letter-spacing: .3em; text-transform: uppercase;
+  color: rgba(231, 208, 160, .64); pointer-events: none;
+}
+.floor-divider {
+  position: absolute; left: 60.4%; top: 22%; height: 62%; z-index: 1;
+  border-left: 1px dashed rgba(201, 168, 106, .3); pointer-events: none;
+}
+.floor-divider::before, .floor-divider::after {
+  content: ""; position: absolute; left: -4px; width: 7px; height: 1px;
+  background: rgba(201, 168, 106, .42);
+}
+.floor-divider::before { top: 12%; }
+.floor-divider::after { bottom: 12%; }
+
+.floor-paper .floor-table {
+  position: absolute; left: var(--x); top: var(--y);
+  width: var(--w); height: var(--h);
+  transform: translate(-50%, -50%);
+  padding: 0; z-index: 4;
+}
+.floor-paper .host-table.host-table {
+  /* Beat the seat-size helpers so each tile fills its spot on the paper. */
+  width: 100%; height: 100%; min-width: 0; min-height: 0;
+  margin-top: 0;
+}
+.floor-paper .host-table {
+  padding: 19px 5px 4px; gap: 2px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05), 0 10px 22px rgba(0, 0, 0, .34);
+}
+.floor-paper .host-table.booth { border-radius: 9px; }
+.floor-paper .host-table.booth::before, .floor-paper .host-table.booth::after {
+  top: 22px; bottom: 9px; width: 3px; border-radius: 3px;
+}
+.floor-paper .host-table.booth::before { left: 5px; }
+.floor-paper .host-table.booth::after { right: 5px; }
+.floor-paper .host-table.tatami-tile {
+  border-radius: 12px;
+  padding: 26px 7px 8px;
+  background-color: #3c2a33;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 12px 26px rgba(0, 0, 0, .34);
+}
+.floor-paper .host-table.tatami-tile .table-name { font-size: 15px; letter-spacing: .01em; }
+.floor-paper .table-name { font-size: 17px; }
+.floor-paper .table-meta, .floor-paper .table-party, .floor-paper .table-timer { font-size: 8.5px; }
+.floor-paper .table-seats { top: 5px; left: 6px; gap: 2px; font-size: 8.5px; }
+.floor-paper .table-seats svg { width: 9px; height: 9px; }
+.floor-paper .table-guests { top: 4px; right: 5px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 8.5px; border-radius: 5px; }
+.floor-paper .table-note { top: 4px; right: 26px; }
+.floor-paper .table-note svg { width: 10px; height: 10px; }
+
+/* The extra-tables fallback should never look like part of the paper map. */
+.floor-paper + .host-zone { margin-top: 26px; }
+
+/* On tablet-height screens, shrink the paper just enough to keep every table
+   above the seating dock without turning the labels into dust. */
+@media (min-height: 800px) {
+  .floor-paper { width: min(100%, calc((100dvh - 210px) * 0.868421), 660px); }
+}
+
+@media (max-width: 560px) {
+  .floor-paper { border-radius: 12px; }
+  .floor-paper-title, .floor-paper-hint { top: 8px; font-size: 7px; }
+  .floor-paper .host-table { padding-top: 17px; border-radius: 7px; }
+  .floor-paper .table-name { font-size: 15px; }
+  .floor-paper .table-seats, .floor-paper .table-meta,
+  .floor-paper .table-party, .floor-paper .table-timer { font-size: 7.5px; }
+}

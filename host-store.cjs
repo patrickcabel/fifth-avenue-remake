@@ -4,49 +4,58 @@ const crypto = require('node:crypto');
 const { WriteQueue } = require('./write-queue.cjs');
 const { localNow } = require('./reservation-validation.cjs');
 
-const DEFAULT_ZONES = ['Window', 'Dining Room', 'Bar', 'Patio', 'Private'];
+const FIFTH_AVENUE_FLOOR = {
+  zones: ['Main Floor', 'Tatami'],
+  tables: [
+    // The hand-drawn seatmap, read upright: kitchen at the bottom, door at
+    // the top, tatami room along the left wall. Tables 1–15 sit on the main
+    // floor, 16–19 are the four booths by the door, and the tatami room is 20.
+    { id: 'TBL-1', name: '1', seats: 6, zone: 'Main Floor', shape: 'booth' },
+    { id: 'TBL-2', name: '2', seats: 2, zone: 'Main Floor', shape: 'round' },
+    { id: 'TBL-3', name: '3', seats: 4, zone: 'Main Floor', shape: 'square' },
+    { id: 'TBL-4', name: '4', seats: 4, zone: 'Main Floor', shape: 'square' },
+    { id: 'TBL-5', name: '5', seats: 4, zone: 'Main Floor', shape: 'square' },
+    { id: 'TBL-6', name: '6', seats: 4, zone: 'Main Floor', shape: 'square' },
+    { id: 'TBL-7', name: '7', seats: 4, zone: 'Main Floor', shape: 'square' },
+    { id: 'TBL-8', name: '8', seats: 6, zone: 'Main Floor', shape: 'booth' },
+    { id: 'TBL-9', name: '9', seats: 6, zone: 'Main Floor', shape: 'booth' },
+    { id: 'TBL-10', name: '10', seats: 2, zone: 'Main Floor', shape: 'round' },
+    { id: 'TBL-11', name: '11', seats: 4, zone: 'Main Floor', shape: 'square' },
+    { id: 'TBL-12', name: '12', seats: 4, zone: 'Main Floor', shape: 'square' },
+    { id: 'TBL-13', name: '13', seats: 2, zone: 'Main Floor', shape: 'round' },
+    { id: 'TBL-14', name: '14', seats: 2, zone: 'Main Floor', shape: 'round' },
+    { id: 'TBL-15', name: '15', seats: 4, zone: 'Main Floor', shape: 'square' },
+    { id: 'TBL-16', name: '16', seats: 4, zone: 'Main Floor', shape: 'booth' },
+    { id: 'TBL-17', name: '17', seats: 4, zone: 'Main Floor', shape: 'booth' },
+    { id: 'TBL-18', name: '18', seats: 4, zone: 'Main Floor', shape: 'booth' },
+    { id: 'TBL-19', name: '19', seats: 4, zone: 'Main Floor', shape: 'booth' },
+    { id: 'TBL-20', name: 'Tatami', seats: 20, zone: 'Tatami', shape: 'square' },
+  ],
+};
+
+const DEFAULT_ZONES = FIFTH_AVENUE_FLOOR.zones;
 const TABLE_SHAPES = ['auto', 'round', 'hex', 'square', 'booth'];
 
-function table(id, name, seats, zone) {
-  return { id, name, seats, zone, shape: 'auto', active: true, dirty: false, dirtyAt: null };
+// The original demo inventory. ServiceStore swaps it for the real seatmap the
+// first time it starts, as long as nobody is seated at a placeholder table.
+const LEGACY_PLACEHOLDER_TABLE_IDS = [
+  'TBL-B1', 'TBL-B2', 'TBL-B3', 'TBL-B4',
+  'TBL-D1', 'TBL-D2', 'TBL-D3', 'TBL-D4', 'TBL-D5', 'TBL-D6', 'TBL-D7',
+  'TBL-D8', 'TBL-D9', 'TBL-D10', 'TBL-D11', 'TBL-D12', 'TBL-D13', 'TBL-D14',
+  'TBL-P1', 'TBL-P2', 'TBL-P3', 'TBL-P4',
+  'TBL-V1', 'TBL-V2',
+  'TBL-W1', 'TBL-W2', 'TBL-W3', 'TBL-W4', 'TBL-W5', 'TBL-W6',
+].sort();
+
+function table(id, name, seats, zone, shape = 'auto') {
+  return { id, name, seats, zone, shape, active: true, dirty: false, dirtyAt: null };
 }
 
 function defaults() {
   return {
     revision: 0,
-    zones: [...DEFAULT_ZONES],
-    tables: [
-      table('TBL-W1', 'W1', 2, 'Window'),
-      table('TBL-W2', 'W2', 2, 'Window'),
-      table('TBL-W3', 'W3', 2, 'Window'),
-      table('TBL-W4', 'W4', 4, 'Window'),
-      table('TBL-W5', 'W5', 4, 'Window'),
-      table('TBL-W6', 'W6', 4, 'Window'),
-      table('TBL-D1', 'D1', 2, 'Dining Room'),
-      table('TBL-D2', 'D2', 2, 'Dining Room'),
-      table('TBL-D3', 'D3', 2, 'Dining Room'),
-      table('TBL-D4', 'D4', 2, 'Dining Room'),
-      table('TBL-D5', 'D5', 4, 'Dining Room'),
-      table('TBL-D6', 'D6', 4, 'Dining Room'),
-      table('TBL-D7', 'D7', 4, 'Dining Room'),
-      table('TBL-D8', 'D8', 4, 'Dining Room'),
-      table('TBL-D9', 'D9', 4, 'Dining Room'),
-      table('TBL-D10', 'D10', 4, 'Dining Room'),
-      table('TBL-D11', 'D11', 6, 'Dining Room'),
-      table('TBL-D12', 'D12', 6, 'Dining Room'),
-      table('TBL-D13', 'D13', 8, 'Dining Room'),
-      table('TBL-D14', 'D14', 8, 'Dining Room'),
-      table('TBL-B1', 'B1', 1, 'Bar'),
-      table('TBL-B2', 'B2', 1, 'Bar'),
-      table('TBL-B3', 'B3', 2, 'Bar'),
-      table('TBL-B4', 'B4', 2, 'Bar'),
-      table('TBL-P1', 'P1', 2, 'Patio'),
-      table('TBL-P2', 'P2', 2, 'Patio'),
-      table('TBL-P3', 'P3', 4, 'Patio'),
-      table('TBL-P4', 'P4', 4, 'Patio'),
-      table('TBL-V1', 'V1', 8, 'Private'),
-      table('TBL-V2', 'V2', 10, 'Private'),
-    ],
+    zones: [...FIFTH_AVENUE_FLOOR.zones],
+    tables: FIFTH_AVENUE_FLOOR.tables.map((item) => table(item.id, item.name, item.seats, item.zone, item.shape)),
     waitlist: [],
     updatedAt: null,
   };
@@ -324,4 +333,11 @@ class HostStore {
   }
 }
 
-module.exports = { HostStore, defaults, localDate, DEFAULT_ZONES };
+module.exports = {
+  HostStore,
+  defaults,
+  localDate,
+  DEFAULT_ZONES,
+  FIFTH_AVENUE_FLOOR,
+  LEGACY_PLACEHOLDER_TABLE_IDS,
+};

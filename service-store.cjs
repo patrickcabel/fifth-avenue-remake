@@ -6,7 +6,7 @@ const {PickupSettings} = require('./pickup-settings.cjs');
 const {NotificationOutbox} = require('./notification-outbox.cjs');
 const {validateEdit,localNow}=require('./reservation-validation.cjs');
 const {ReservationRules,stamp}=require('./reservation-rules.cjs');
-const {HostStore}=require('./host-store.cjs');
+const {HostStore,FIFTH_AVENUE_FLOOR,LEGACY_PLACEHOLDER_TABLE_IDS}=require('./host-store.cjs');
 const {WriteQueue} = require('./write-queue.cjs');
 const database = require('./database.cjs');
 
@@ -112,6 +112,49 @@ class ServiceStore {
     this.nextRetryAt = 0;
   }
 
+  // The first build shipped a placeholder 30-table demo floor. Once the real
+  // hand-drawn seatmap arrived, replace that untouched inventory automatically.
+  // Never move a party that is already seated on a placeholder table.
+  adoptFifthAvenueFloor() {
+    const state = this.host.get();
+    const ids = state.tables.map((table) => table.id).sort();
+    if (
+      ids.length !== LEGACY_PLACEHOLDER_TABLE_IDS.length ||
+      ids.some((id, index) => id !== LEGACY_PLACEHOLDER_TABLE_IDS[index])
+    ) return false;
+    // Only a party that is actually sitting at a placeholder table blocks the
+    // swap. A stale confirmed booking with an old table id must not freeze the
+    // floor on the demo layout forever.
+    const seatedOnPlaceholder = (tableIds) =>
+      Array.isArray(tableIds) && tableIds.some((id) => LEGACY_PLACEHOLDER_TABLE_IDS.includes(id));
+    const activeReservations = this.records.some(
+      (record) => record.type === 'reservation' && record.status === 'seated' && seatedOnPlaceholder(record.tableIds)
+    );
+    const activeWalkins = state.waitlist.some(
+      (entry) => entry.status === 'seated' && seatedOnPlaceholder(entry.tableIds)
+    );
+    if (activeReservations || activeWalkins) return false;
+    try {
+      this.host.updateLayout({
+        revision: state.revision,
+        zones: [...FIFTH_AVENUE_FLOOR.zones],
+        tables: FIFTH_AVENUE_FLOOR.tables.map((table) => ({
+          id: table.id,
+          name: table.name,
+          seats: table.seats,
+          zone: table.zone,
+          shape: table.shape,
+          active: true,
+        })),
+      });
+      console.log('Host floor replaced with the Fifth Avenue seatmap.');
+      return true;
+    } catch (error) {
+      console.error('Host floor seatmap migration skipped: ' + error.message);
+      return false;
+    }
+  }
+
   // Loads the schema and any stored state exactly once. Never throws: a broken
   // database degrades to in-memory records instead of taking the service down,
   // and a failed attempt is retried after a cooldown so a suspended database
@@ -119,6 +162,7 @@ class ServiceStore {
   ready() {
     if (this.backend !== 'postgres') {
       if (this.ensureConfirmationNumbers()) this.commit(this.records);
+      this.adoptFifthAvenueFloor();
       return Promise.resolve(this);
     }
     if (this.readyPromise && (!this.dbError || Date.now() < this.nextRetryAt)) return this.readyPromise;
@@ -139,6 +183,7 @@ class ServiceStore {
           await this.persist(this.records);
         }
         await Promise.all([this.menu.ready(), this.pickup.ready(), this.reservationRules.ready(), this.outbox.ready(), this.host.ready()]);
+        this.adoptFifthAvenueFloor();
         this.dbError = null;
         console.log('Database schema ready. Loaded ' + this.records.length + ' requests.');
       } catch (error) {

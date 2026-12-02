@@ -8,6 +8,33 @@
   const SHAPES = ["auto", "round", "hex", "square", "booth"];
   const SHAPE_LABELS = { auto: "Auto", round: "Round", hex: "Hexagon", square: "Square", booth: "Booth" };
   const OFFSETS = [0, 14, 4, 22, 8, 18, 2, 12];
+  // Positions are percentages of the portrait floor canvas, read from the
+  // hand-drawn seatmap: door at the top, kitchen at the bottom, tatami left.
+  const FLOOR_LAYOUT = {
+    // Three columns of five on the main floor, with the aisle kept open.
+    "TBL-1": { x: 30, y: 26.8, w: 13.6, h: 8.4 },
+    "TBL-2": { x: 50.3, y: 27.2, w: 8.8, h: 7.8 },
+    "TBL-3": { x: 70.8, y: 26.8, w: 11.2, h: 8.2 },
+    "TBL-4": { x: 30.4, y: 39.6, w: 11.2, h: 8.2 },
+    "TBL-5": { x: 49.7, y: 40.1, w: 11.2, h: 8.2 },
+    "TBL-6": { x: 70.4, y: 39.6, w: 11.2, h: 8.2 },
+    "TBL-7": { x: 30, y: 52.6, w: 11.2, h: 8.2 },
+    "TBL-8": { x: 50.4, y: 53, w: 13.6, h: 8.4 },
+    "TBL-9": { x: 70.2, y: 52.6, w: 13.6, h: 8.4 },
+    "TBL-10": { x: 30.3, y: 65.6, w: 8.8, h: 7.8 },
+    "TBL-11": { x: 50, y: 66, w: 11.2, h: 8.2 },
+    "TBL-12": { x: 70.6, y: 65.6, w: 11.2, h: 8.2 },
+    "TBL-13": { x: 30, y: 78.6, w: 8.8, h: 7.8 },
+    "TBL-14": { x: 50.3, y: 79, w: 8.8, h: 7.8 },
+    "TBL-15": { x: 70.4, y: 78.6, w: 11.2, h: 8.2 },
+    // Booths along the door wall, two either side of the entrance.
+    "TBL-16": { x: 14, y: 12.5, w: 11.2, h: 10.8 },
+    "TBL-17": { x: 33, y: 12.5, w: 11.2, h: 10.8 },
+    "TBL-18": { x: 67.5, y: 12.5, w: 11.2, h: 10.8 },
+    "TBL-19": { x: 86, y: 12.5, w: 11.2, h: 10.8 },
+    // The tatami room runs down the left wall.
+    "TBL-20": { x: 9.5, y: 36, w: 10.5, h: 23 },
+  };
   let snapshot = null;
   let loading = false;
   let busy = false;
@@ -348,7 +375,7 @@
     node.innerHTML = rows.length ? rows.join("") : '<p class="rail-empty">No one seated yet.</p>';
   }
 
-  function tableCard(table, index) {
+  function tableCard(table, index, position = null) {
     const party = table.party;
     const seated = table.status === "seated" && party;
     const shape = shapeFor(table);
@@ -365,7 +392,37 @@
       ? seats + guestBadge + noteDot + '<strong class="table-name">' + esc(table.name) + '</strong><span class="table-party">' + esc(firstName(party.name)) + '</span><span class="table-timer ' + turnClass(party) + '">' + esc(turnText(party)) + "</span>"
       : seats + '<strong class="table-name">' + esc(table.name) + '</strong><span class="table-meta">' + esc(table.status === "dirty" ? "Dirty" : table.status === "inactive" ? "Off" : "Open") + "</span>";
     const label = seated ? table.name + ", " + table.seats + " seats, " + party.name + " seated" : table.name + ", " + table.seats + " seats, " + table.status;
-    return '<div class="table-wrap" style="--offset:' + offset + 'px"><article class="host-table ' + shape + " " + size + zoneTone + " status-" + esc(table.status) + selectedClass + '" data-table-id="' + esc(table.id) + '" data-status="' + esc(table.status) + '" tabindex="0" aria-label="' + esc(label) + '">' + content + "</article></div>";
+    const roomClass = position && table.id === "TBL-20" ? " tatami-tile" : "";
+    const style = position
+      ? "--x:" + position.x + "%;--y:" + position.y + "%;--w:" + position.w + "%;--h:" + position.h + "%"
+      : "--offset:" + offset + "px";
+    return '<div class="table-wrap' + (position ? " floor-table" : "") + '" style="' + style + '"><article class="host-table ' + shape + " " + size + zoneTone + roomClass + " status-" + esc(table.status) + selectedClass + '" data-table-id="' + esc(table.id) + '" data-status="' + esc(table.status) + '" tabindex="0" aria-label="' + esc(label) + '">' + content + "</article></div>";
+  }
+
+  function floorPosition(table) {
+    return FLOOR_LAYOUT[table.id] || null;
+  }
+
+  function zoneSections(tables) {
+    if (!tables.length) return "";
+    return snapshot.zones.map((zone) => {
+      const zoneTables = tables.filter((table) => table.zone === zone);
+      if (!zoneTables.length) return "";
+      const open = zoneTables.filter((table) => table.status === "open").length;
+      return '<section class="host-zone" aria-label="' + esc(zone) + '"><div class="zone-head"><span class="zone-name">' + esc(zone) + '</span><span class="zone-meta">' + esc(open) + " open · " + esc(zoneTables.length) + ' tables</span></div><div class="host-tables">' + zoneTables.map(tableCard).join("") + "</div></section>";
+    }).join("");
+  }
+
+  function renderPaperFloor(tables) {
+    const open = tables.filter((table) => table.status === "open").length;
+    return '<div class="floor-paper" role="group" aria-label="Fifth Avenue floor plan. Door at the top, kitchen at the bottom, tatami room on the left.">' +
+      '<div class="floor-paper-title">Main floor</div>' +
+      '<div class="floor-paper-hint">' + esc(open) + " open · " + esc(tables.length) + ' tables</div>' +
+      '<div class="floor-door" aria-hidden="true">Door</div>' +
+      '<div class="floor-kitchen" aria-hidden="true">Kitchen</div>' +
+      '<div class="floor-divider" aria-hidden="true"></div>' +
+      tables.map((table, index) => tableCard(table, index, floorPosition(table))).join("") +
+      "</div>";
   }
 
   function renderFloor() {
@@ -375,12 +432,13 @@
       node.innerHTML = '<p class="note">No tables configured. Use the floor editor to add the first table.</p>';
       return;
     }
-    node.innerHTML = snapshot.zones.map((zone) => {
-      const tables = snapshot.tables.filter((table) => table.zone === zone);
-      if (!tables.length) return "";
-      const open = tables.filter((table) => table.status === "open").length;
-      return '<section class="host-zone" aria-label="' + esc(zone) + '"><div class="zone-head"><span class="zone-name">' + esc(zone) + '</span><span class="zone-meta">' + esc(open) + " open · " + esc(tables.length) + ' tables</span></div><div class="host-tables">' + tables.map(tableCard).join("") + "</div></section>";
-    }).join("");
+    const positioned = snapshot.tables.filter((table) => floorPosition(table));
+    const extras = snapshot.tables.filter((table) => !floorPosition(table));
+    if (positioned.length >= 8) {
+      node.innerHTML = renderPaperFloor(positioned) + (extras.length ? zoneSections(extras) : "");
+      return;
+    }
+    node.innerHTML = zoneSections(snapshot.tables) || '<p class="note">No tables configured. Use the floor editor to add the first table.</p>';
   }
 
   function tableSelectionChips() {
