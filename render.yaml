@@ -15,7 +15,9 @@ services:
       - key: DEMO_MODE
         value: "false"
       - key: STATIC_ORIGIN
-        value: https://fifth-avenue-site.onrender.com
+        value: https://fifthavenuesushi.ca
+      - key: ALLOWED_HOSTS
+        value: https://app.fifthavenuesushi.ca,https://fifth-avenue-site.onrender.com
       - key: DATABASE_URL
         fromDatabase:
           name: fifth_avenue_db

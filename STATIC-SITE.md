@@ -4,14 +4,14 @@ The public restaurant site and the staff dashboard are deployed separately.
 
 ```
 Public visitors                    Staff + phone agent
-https://fifth-avenue-site...       https://fifth-avenue-demo...
+https://fifthavenuesushi.ca        https://app.fifthavenuesushi.ca
 static HTML/CSS/JS on a CDN   -->  Node service, Postgres, Vapi webhook
         reservations.js          /api/reservation-availability
         site-config.js           /api/reservations
 ```
 
 The public site never runs Node. The dashboard and API keep running on the
-existing Render web service.
+existing Render web service, also reachable at its onrender.com address.
 
 ## Render setup
 
@@ -24,6 +24,7 @@ The Blueprint in `render.yaml` defines both services.
 - Build command: `node work/build-static.cjs`
 - Publish directory: `dist`
 - Environment variable: `API_ORIGIN=https://fifth-avenue-demo.onrender.com`
+- Custom domain: `fifthavenuesushi.ca` (with `www` redirecting to the apex)
 - Auto-deploy: off (manual deploys, matching the web service)
 
 The build copies only the marketing pages and their assets into `dist/`. Staff
@@ -32,29 +33,34 @@ pages, the server code, tests, and data are never published.
 ### Web service
 
 The existing service keeps the dashboard, API, Postgres, and Vapi webhook. It
-gets one new environment variable:
+has two relevant environment variables:
 
-- `STATIC_ORIGIN=https://fifth-avenue-site.onrender.com`
+- `STATIC_ORIGIN=https://fifthavenuesushi.ca`
+- `ALLOWED_HOSTS=https://app.fifthavenuesushi.ca,https://fifth-avenue-site.onrender.com`
 
-`STATIC_ORIGIN` is added to the API's allowed origins and CORS responses, so the
-reservation form on the static site can load availability and submit requests.
-It also makes the API host redirect its marketing pages (and `/`) to the static
-site.
+`STATIC_ORIGIN` is the public site origin used in CORS responses, so the
+reservation form on the real domain can load availability and submit requests.
+It also makes the API host redirect its marketing pages (and `/`) to the public
+site. `ALLOWED_HOSTS` accepts the staff subdomain and the legacy onrender static
+address in both the host check and CORS.
 
-Staff sign-in stays at `/login.html` on the web service. Bookmark it directly:
+Staff sign-in stays at `/login.html` on the web service:
 
 ```
-https://fifth-avenue-demo.onrender.com/login.html
+https://app.fifthavenuesushi.ca/login.html
 ```
 
-The API host's `/` is no longer the staff entry point.
+The onrender.com address keeps working. The API host's `/` is not a staff entry
+point; it redirects to the marketing site.
 
-If Render assigns a different static-site name, update both values:
+If the public or staff hostname changes, update these values:
 
-1. The static site URL in the web service's `STATIC_ORIGIN`.
-2. The `API_ORIGIN` value on the static site.
+1. The public site URL in the web service's `STATIC_ORIGIN`.
+2. The staff hostname in the web service's `ALLOWED_HOSTS`.
+3. The API URL in the static site's `API_ORIGIN`.
 
-Then redeploy both.
+Then redeploy both. In Render, saving an environment variable alone does not
+restart the service; run a manual deploy afterward.
 
 ### Applying the split
 

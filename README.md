@@ -37,8 +37,9 @@ npm run dev
 
 Then open `http://192.168.1.20:3000/dashboard.html` on the iPad (use the
 computer's own LAN address) and sign in with an employee code and PIN. Allow Node
-through the Windows Firewall for private networks. ALLOWED_HOSTS is only for
-same-Wi-Fi previews; hosted access always uses HTTPS and PUBLIC_ORIGIN.
+through the Windows Firewall for private networks. ALLOWED_HOSTS also adds extra
+HTTPS origins to the host check and CORS; production uses it for
+`https://app.fifthavenuesushi.ca`.
 
 The dashboard includes simulated phone orders and reservations, queue filters,
 search, a user-enabled chime, adjustable pickup estimates, acceptance,
