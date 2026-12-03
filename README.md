@@ -285,6 +285,9 @@ requests, settings and staff account hashes, not .env or source code.
 See BACKUPS.md for setup, verification and offline restore commands. A restore
 takes a safety copy first. Copy the folder to private external storage to protect
 against loss of this computer; local snapshots alone do not cover disk failure.
+When `DATABASE_URL` selects hosted Postgres, the dashboard hides this local-file
+backup control because live data is in Postgres; use the database provider's
+backup tools instead.
 
 ## Incoming request alerts
 

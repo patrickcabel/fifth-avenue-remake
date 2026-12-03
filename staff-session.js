@@ -17,6 +17,8 @@
       if(state.demoMode&&banner)banner.textContent='Hosted demo · Use fictional customer details. Records may reset on restart.';
       if(!state.authenticated){location.replace('/login.html');return;}
       document.querySelectorAll('#staff-accounts-button,#team-nav').forEach(element=>{element.hidden=state.role!=='manager';});
+      const backup=document.querySelector('#backup-button');
+      if(backup)backup.hidden=state.databaseBackend==='postgres';
       const identity=document.querySelector('#staff-identity');
       if(identity)identity.textContent=state.username+(state.code?' · '+state.code:'');
     }

@@ -90,7 +90,7 @@ http.createServer(async (req, res) => {
     await auth.ready();
     if(req.method==='GET' && name==='/api/auth/status') {
       const session=auth.session(req.headers.cookie);
-      return json(200,{demoMode:hosting.demoMode,configured:auth.configured(),legacyLoginAvailable:!!auth.account,authenticated:!!session,...(session?{username:session.username,code:session.code || null,role:session.role,employeeId:session.employeeId || null}:{})});
+      return json(200,{demoMode:hosting.demoMode,configured:auth.configured(),legacyLoginAvailable:!!auth.account,databaseBackend:store.backend,authenticated:!!session,...(session?{username:session.username,code:session.code || null,role:session.role,employeeId:session.employeeId || null}:{})});
     }
     if(['/api/auth/setup','/api/auth/login','/api/auth/logout'].includes(name)) {
       if(req.method!=='POST')return json(405,{error:'POST required.'});
