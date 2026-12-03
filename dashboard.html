@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
   <title>Service desk · Fifth Avenue Sushi</title>
   <link rel="icon" href="favicon.svg">
   <link rel="stylesheet" href="dashboard.css">
   <link rel="stylesheet" href="host-stand.css">
   <script src="compat.js" defer></script>
   <script src="staff-session.js" defer></script>
-  <script src="staff-accounts.js" defer></script>
   <script src="backup-status.js" defer></script>
   <script src="service-updates.js" defer></script>
   <script src="request-alerts.js" defer></script>
@@ -33,12 +33,13 @@
       <button class="nav" data-view="order">Pickup orders <span id="order-count">0</span></button>
       <button class="nav" data-view="reservation">Reservations <span id="reservation-count">0</span></button>
       <button class="nav" data-view="history">History <span>↗</span></button>
+      <a class="nav" id="team-nav" href="team.html" hidden>Team access <span>↗</span></a>
     </nav>
     <div class="sidebar-bottom"><p>FRONT OF HOUSE</p><strong>A little more hospitality.<br>A little less phone tag.</strong><a href="index.html">View restaurant website ↗</a></div>
   </aside>
   <main>
-    <header><div><p class="eyebrow">FIFTH AVENUE / OPERATIONS</p><h1>Service desk</h1><p class="subtitle">Pickup orders and reservations, in one place.</p><p id="connection" class="meta" role="status">Connecting to local server…</p></div><div class="header-controls"><button id="backup-button" class="secondary">Backups</button><span id="staff-identity" class="meta"></span><button id="staff-accounts-button" class="secondary" hidden>Staff accounts</button><button id="staff-logout" class="secondary">Sign out</button><button id="reservation-settings-button" class="secondary">Reservation settings</button><button id="manage-menu" class="secondary">Menu availability</button><button id="enable-notifications" class="secondary">Enable browser notifications</button><button id="sound" class="secondary" aria-pressed="true">Chime on · Mute</button></div></header>
-    <div class="demo-banner"><span><strong>Live workspace</strong> · Requests are saved to the restaurant database. Phone orders, cancellations and status checks are connected.</span><button id="simulate">+ Simulate incoming request</button></div>
+    <header><div><p class="eyebrow">FIFTH AVENUE / OPERATIONS</p><h1>Service desk</h1><p class="subtitle">Pickup orders and reservations, in one place.</p><p id="connection" class="meta" role="status">Connecting to the restaurant server…</p></div><div class="header-controls"><button id="backup-button" class="secondary">Backups</button><span id="staff-identity" class="meta"></span><a id="staff-accounts-button" class="secondary" href="team.html" hidden>Team access</a><button id="staff-logout" class="secondary">Sign out</button><button id="reservation-settings-button" class="secondary">Reservation settings</button><button id="manage-menu" class="secondary">Menu availability</button><button id="enable-notifications" class="secondary">Enable browser notifications</button><button id="sound" class="secondary" aria-pressed="true">Chime on · Mute</button></div></header>
+    <div class="demo-banner"><span><strong>Live workspace</strong> · Requests are saved to the restaurant database. Phone orders, cancellations and status checks are connected.</span></div>
     <div class="pickup-service"><span id="pickup-status-text" role="status">Checking pickup service…</span><button id="toggle-pickup" class="secondary" disabled>Pause pickup orders</button></div>
     <section id="request-alert-banner" class="request-alert-banner" hidden aria-label="Requests awaiting a decision"><div><strong id="request-alert-count"></strong><p id="request-alert-status" class="note"></p></div><div class="header-controls"><button id="review-requests" class="primary">Review requests</button><button id="snooze-alerts" class="secondary">Snooze 5 min</button></div></section>
     <section id="stats" class="stats" aria-label="Queue summary">
@@ -89,10 +90,6 @@
           <section class="rail-block rail-seated" data-rail-section="seated" aria-labelledby="host-seated-heading">
             <div class="rail-head"><div><h3 id="host-seated-heading">Seated</h3><p class="rail-sub" id="host-seated-count">No one seated yet</p></div></div>
             <div id="host-seated" class="rail-list"></div>
-          </section>
-          <section class="rail-block rail-servers" data-rail-section="servers" aria-labelledby="host-servers-heading">
-            <div class="rail-head"><h3 id="host-servers-heading">Servers</h3></div>
-            <p class="rail-empty">Your server list is empty.</p>
           </section>
           <footer class="host-rail-footer">
             <button type="button" class="host-icon host-icon-mini" id="host-rail-refresh" aria-label="Refresh host stand" title="Refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/></svg></button>
@@ -147,16 +144,6 @@
     <div id="queue-layout" class="queue-layout"><section id="queue" aria-label="Requests"></section><aside class="guide"><span class="guide-icon">↳</span><h3>A warm welcome<br>starts here.</h3><p>Review the details, set a realistic time, and let your guest know you’re on it.</p><hr><h4>Pickup service</h4><p><b>01</b> Review the incoming pickup request.</p><p><b>02</b> Set the pickup time and accept.</p><p><b>03</b> Mark ready, then collected.</p><div class="guide-note">Delivery stays with Skip and Uber Eats. This desk handles pickup and reservations. Phone orders, cancellations and status checks run through the voice agent; customer confirmations queue through the outbox and retry until a delivery provider is connected.</div></aside></div>
     <p id="notice" role="status" aria-live="polite"></p>
   </main>
-  <dialog id="staff-accounts-dialog" aria-labelledby="staff-accounts-heading">
-    <p class="eyebrow">MANAGER / TEAM ACCESS</p><h2 id="staff-accounts-heading">Staff accounts</h2>
-    <p class="note">Each staff member uses a unique four-digit employee code and a three-digit PIN. Managers can manage staff accounts; staff can operate the service desk.</p>
-    <div id="staff-accounts-list"></div>
-    <form id="staff-pin-form" hidden><label>New 3-digit PIN<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{3}" minlength="3" maxlength="3" required autocomplete="new-password"></label><button class="secondary" type="submit">Save new PIN</button></form>
-    <h3>Add staff member</h3><form id="staff-account-form">
-      <div class="customer-fields"><label>Name<input name="staffName" required maxlength="100" autocomplete="off"></label><label>4-digit employee code<input name="code" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" required autocomplete="off"></label><label>3-digit PIN<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{3}" minlength="3" maxlength="3" required autocomplete="new-password"></label><label>Role<select name="role"><option value="staff">Staff</option><option value="manager">Manager</option></select></label></div>
-      <div class="dialog-actions"><button type="submit" class="primary">Add staff member</button></div>
-    </form><p id="staff-accounts-message" role="status"></p><div class="dialog-actions"><button id="close-staff-accounts" class="secondary">Done</button></div>
-  </dialog>
   <dialog id="backup-dialog" aria-labelledby="backup-heading"><p class="eyebrow">WORKSPACE / RECOVERY</p><h2 id="backup-heading">Local backups</h2><p class="note">Automatic hourly copies of requests, settings, and the staff account. The latest 168 regular snapshots are kept in the project’s backups folder outside Docker’s data volume.</p><p id="backup-status" role="status"></p><button id="backup-now" class="primary">Back up now</button><h3>Recent snapshots</h3><div id="backup-list"></div><p class="note">These copies contain customer information and password hashes. Keep the folder private. They are on this computer, so copy them elsewhere for protection against a disk failure. Webhook secrets in .env are not included.</p><p class="note">Restoring requires stopping the backend and running the documented restore command. Current data is saved to a safety copy first.</p><div class="dialog-actions"><button id="close-backups" class="secondary">Done</button></div></dialog>
   <dialog id="reservation-settings-dialog" aria-labelledby="reservation-settings-heading">
     <form id="reservation-settings-form">
@@ -203,7 +190,7 @@
       <p class="eyebrow">FRONT OF HOUSE / PICKUP</p>
       <h2 id="order-heading">New pickup order</h2>
       <p id="order-pickup-status" class="sold-out-text" role="status"></p>
-      <p class="note">Enter a test order for restaurant review. Payment and customer messages are not connected.</p>
+      <p class="note">Record a pickup order taken by phone or at the counter. Payment is collected in person.</p>
       <div class="customer-fields">
         <label>Customer name<input name="customer" required maxlength="100" autocomplete="name"></label>
         <label>Phone number<input name="phone" type="tel" required maxlength="25" autocomplete="tel"></label>

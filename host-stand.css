@@ -346,7 +346,6 @@ body.host-mode #notice { display: none !important; }
   stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
 
-.rail-servers .rail-empty { padding: 8px 0 2px; }
 .host-rail-footer {
   margin-top: auto;
   display: grid; grid-template-columns: 34px 1fr 34px; gap: 10px; align-items: center;

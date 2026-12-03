@@ -4,13 +4,8 @@
   const $ = (selector) => document.querySelector(selector);
   const money = (cents) => new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(cents / 100);
   const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const initial = () => [
-    { id: "ORD-1042", type: "order", name: "Alex Morgan", phone: "555-0101", mode: "Pickup", status: "pending", minutes: 25, items: [{ name: "Spicy Salmon Roll (8 pcs)", qty: 2, price: 1800 }, { name: "Miso Soup", qty: 2, price: 400 }], note: "Extra chopsticks, please.", createdAt: Date.now() },
-    { id: "RES-208", type: "reservation", name: "Jamie Chen", phone: "555-0102", status: "pending", guests: 4, date: "Next Friday", time: "7:00 PM", note: "Birthday dinner. Window table if available.", createdAt: Date.now() },
-    { id: "ORD-1041", type: "order", name: "Taylor Wilson", phone: "555-0103", mode: "Pickup", status: "accepted", minutes: 45, items: [{ name: "California Roll (8 pcs)", qty: 2, price: 1200 }, { name: "Chicken Karaage", qty: 1, price: 1200 }], note: "Customer will collect at the front counter.", createdAt: Date.now(), acceptedAt: Date.now() }
-  ];
   let requests = [], connected = false, busy = false;
-  let view = "all", historyType = "order", decliningId, noticeTimer, simulation = 0;
+  let view = "all", historyType = "order", decliningId, noticeTimer;
   // Older iPads lack AbortSignal.timeout; fall back to a manual abort.
   function fetchWithTimeout(url, options = {}, ms = 8000) {
     if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
@@ -85,11 +80,10 @@
       if(r.status==='completed') actions='<span class="meta">Visit completed. Table marked for cleaning.</span>';
     }
     if(!order && r.reservationCheck) actions+='<p class="note">'+escape((r.tableCount || 1)+' table(s) · 2-hour window. '+r.reservationCheck.warnings.join(' '))+'</p>';
-    return '<article class="card"><div class="card-top"><span class="type ' + r.type + '">' + (order ? '↗ Pickup order' : '◷ Table reservation') + ' · ' + escape(r.id) + '</span><span class="badge ' + r.status + '">' + (pending ? 'Needs attention' : r.status === "preparing" ? 'Preparing' : escape(r.status.replace(/_/g," "))) + '</span></div><h3>' + escape(r.name) + '</h3><div class="meta">' + escape(r.phone) + ' · ' + (r.source === 'vapi' ? 'Vapi phone agent' : r.source === 'staff' ? (order ? 'Staff-entered pickup request' : 'Staff-entered phone reservation') : r.source === 'website' ? (order ? 'Website pickup request' : 'Website reservation request') : 'Simulated phone agent request') + '</div><div class="details">' + details + '</div>' + (r.address ? '<p class="note">' + escape(r.address) + '</p>' : '') + items + '<p class="note">Guest note: ' + escape(r.note || "None") + '</p><div class="actions">' + actions + '</div></article>';
+    return '<article class="card"><div class="card-top"><span class="type ' + r.type + '">' + (order ? '↗ Pickup order' : '◷ Table reservation') + ' · ' + escape(r.id) + '</span><span class="badge ' + r.status + '">' + (pending ? 'Needs attention' : r.status === "preparing" ? 'Preparing' : escape(r.status.replace(/_/g," "))) + '</span></div><h3>' + escape(r.name) + '</h3><div class="meta">' + escape(r.phone) + ' · ' + (r.source === 'vapi' ? 'Vapi phone agent' : r.source === 'staff' ? (order ? 'Staff-entered pickup request' : 'Staff-entered phone reservation') : r.source === 'website' ? (order ? 'Website pickup request' : 'Website reservation request') : 'Incoming request') + '</div><div class="details">' + details + '</div>' + (r.address ? '<p class="note">' + escape(r.address) + '</p>' : '') + items + '<p class="note">Guest note: ' + escape(r.note || "None") + '</p><div class="actions">' + actions + '</div></article>';
   }
   function render() {
-    $("#connection").textContent = connected ? "Connected · saved on this computer" : "Disconnected · waiting for local server";
-    $("#simulate").disabled = busy || !connected;
+    $("#connection").textContent = connected ? "Connected · restaurant database" : "Disconnected · reconnecting";
     $("#new-order").disabled = busy || !connected;
     $("#new-order").hidden = view === "reservation" || view === "history";
     $("#new-reservation").hidden = !["all","reservation"].includes(view);
@@ -162,26 +156,11 @@
     }
   });
   $("#decline-reason").addEventListener("input", event => event.target.setCustomValidity(""));
-  $("#simulate").addEventListener("click", async () => {
-    if (busy || !connected) return;
-    const reservation = simulation++ % 2 === 1;
-    const r = { ...initial()[reservation ? 1 : 0], name:reservation ? "Sam Rivera" : "Jordan Lee" };
-    if (!reservation) r.items = [{menuId:"sushi-rolls-1",qty:2},{menuId:"appetizers-22",qty:2}];
-    if (reservation) {r.date=new Date(Date.now()+7*86400000).toISOString().slice(0,10);r.time='19:00';}
-    busy = true; render();
-    let saved = false;
-    try {
-      await api("/api/requests", {method:"POST", body:JSON.stringify(r)});
-      saved = true;
-      await refresh(); notify("Simulated " + r.type + " saved. Ready for review.");
-    } catch(error) { notify(saved ? "Request saved. Queue will refresh on reconnect." : error.message); }
-    finally { busy = false; render(); }
-  });
   window.addEventListener('review-requests',()=>{view='all';$('#search').value='';document.querySelectorAll('[data-view]').forEach(button=>{button.classList.toggle('active',button.dataset.view==='all');button.setAttribute('aria-current',button.dataset.view==='all'?'page':'false');});render();$('#queue-title').scrollIntoView({behavior:'smooth',block:'start'});});
   render();
   window.addEventListener("order-created", () => refresh().catch(() => { connected = false; render(); }));
   window.addEventListener("reservation-created", () => refresh().catch(() => { connected = false; render(); }));
-  refresh().catch(() => notify("Start the local server with npm run dev to connect."));
+  refresh().catch(() => notify("Cannot reach the restaurant server. It will retry automatically."));
   // Safety net: refetch even if an update signal was missed, for example after
   // the service restarted or a phone-agent write landed on another instance.
   setInterval(() => { if (document.hidden || busy) return; refresh().catch(() => { connected = false; render(); }); }, 20000);

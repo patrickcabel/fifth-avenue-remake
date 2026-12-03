@@ -305,7 +305,8 @@ server-side push service.
 Staff sign in with an assigned four-digit employee code and three-digit PIN.
 Leading zeros are preserved. A new installation creates its first manager code
 on the sign-in screen. Existing managers can choose Use previous manager login,
-then open Staff accounts to create employee codes without losing current access.
+then open Team access from the dashboard sidebar (or header) to create employee
+codes without losing current access. The Team access page is manager-only.
 Managers can add staff/managers, reset PINs, and activate/deactivate accounts.
 PIN resets and deactivation invalidate that employee’s active sessions. Repeated
 failed numeric sign-ins are limited by employee code and device address. PINs are

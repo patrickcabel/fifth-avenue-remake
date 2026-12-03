@@ -45,6 +45,7 @@ async function run(){
     return res;
   }
   assert.equal((await request('/dashboard.html')).code,302);
+  assert.equal((await request('/team.html')).code,302);
   assert.equal((await request('/api/health')).code,200);
   assert.equal((await request('/api/requests')).code,401);
   assert.equal((await request('/api/staff/menu')).code,401);
@@ -84,8 +85,11 @@ async function run(){
   assert.equal(numericLogin.code,200);
   const staffSession=numericLogin.headers['Set-Cookie'];
   const employeeStatus=JSON.parse((await request('/api/auth/status','GET',undefined,staffSession)).body);
-  assert.equal(employeeStatus.code,'0042');assert.equal(employeeStatus.role,'staff');
+  assert.equal(employeeStatus.code,'0042');assert.equal(employeeStatus.role,'staff');assert.equal(employeeStatus.employeeId,safeStaff.id);
   assert.equal((await request('/api/requests','GET',undefined,staffSession)).code,200);
+  const staffTeam=await request('/team.html','GET',undefined,staffSession);
+  assert.equal(staffTeam.code,302);assert.equal(staffTeam.headers.Location,'/dashboard.html');
+  assert.equal((await request('/team.html','GET',undefined,managerSession)).code,200);
   assert.equal((await request('/api/staff/accounts','GET',undefined,staffSession)).code,403);
   assert.equal((await request('/api/staff/accounts','POST',{name:'Other',code:'9999',pin:'123',role:'manager'},staffSession)).code,403);
   assert.equal((await request('/api/staff/accounts/'+safeStaff.id,'PATCH',{action:'pin',pin:'009'},staffSession)).code,403);

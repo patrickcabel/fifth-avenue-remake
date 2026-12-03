@@ -63,7 +63,7 @@ http.createServer(async (req, res) => {
       const input=JSON.parse(body);res.setHeader('Set-Cookie',demo.unlock(input.password,req.socket.remoteAddress));return send(200,{ok:true});
     }catch(e){return send(e.status||400,{error:e.status?e.message:'Invalid request.'});}
   }
-  if(demo && name!=='/api/health' && !['/api/reservation-availability','/api/reservations'].includes(name) && (name.startsWith('/api/') || ['/', '/dashboard.html','/login.html','/__reload'].includes(name)) && !demo.valid(req.headers.cookie)){
+  if(demo && name!=='/api/health' && !['/api/reservation-availability','/api/reservations'].includes(name) && (name.startsWith('/api/') || ['/', '/dashboard.html','/team.html','/login.html','/__reload'].includes(name)) && !demo.valid(req.headers.cookie)){
     if(name.startsWith('/api/')){res.writeHead(401,{'Content-Type':'application/json'}).end(JSON.stringify({error:'Open /demo-access.html to unlock this demo.'}));return;}
     res.writeHead(302,{'Location':'/demo-access.html','Cache-Control':'no-store'}).end();return;
   }
@@ -90,7 +90,7 @@ http.createServer(async (req, res) => {
     await auth.ready();
     if(req.method==='GET' && name==='/api/auth/status') {
       const session=auth.session(req.headers.cookie);
-      return json(200,{demoMode:hosting.demoMode,configured:auth.configured(),legacyLoginAvailable:!!auth.account,authenticated:!!session,...(session?{username:session.username,code:session.code || null,role:session.role}:{})});
+      return json(200,{demoMode:hosting.demoMode,configured:auth.configured(),legacyLoginAvailable:!!auth.account,authenticated:!!session,...(session?{username:session.username,code:session.code || null,role:session.role,employeeId:session.employeeId || null}:{})});
     }
     if(['/api/auth/setup','/api/auth/login','/api/auth/logout'].includes(name)) {
       if(req.method!=='POST')return json(405,{error:'POST required.'});
@@ -212,7 +212,11 @@ http.createServer(async (req, res) => {
       return;
     }
   }
-  if((name==='/' || name==='/dashboard.html') && !auth.session(req.headers.cookie)){res.writeHead(302,{'Location':'/login.html','Cache-Control':'no-store'});res.end();return;}
+  if(name==='/' || name==='/dashboard.html' || name==='/team.html'){
+    const pageSession=auth.session(req.headers.cookie);
+    if(!pageSession){res.writeHead(302,{'Location':'/login.html','Cache-Control':'no-store'});res.end();return;}
+    if(name==='/team.html' && pageSession.role!=='manager'){res.writeHead(302,{'Location':'/dashboard.html','Cache-Control':'no-store'});res.end();return;}
+  }
   const file = path.resolve(root, '.' + (name === '/' ? '/dashboard.html' : name));
   if (!file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
   if (!['.html','.js','.css','.svg'].includes(path.extname(file)) || path.relative(root,file).includes(path.sep)) { res.writeHead(404).end(); return; }

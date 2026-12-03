@@ -14,6 +14,7 @@
   --gold-soft: #e7d0a0;
   --terracotta: #b65a45;
   --line: rgba(255,255,255,.12);
+  --gold-line: rgba(201,168,106,.28);
   color-scheme: dark;
 }
 .sidebar { border-right: 1px solid var(--line); }
@@ -184,7 +185,37 @@ dialog, textarea { background: var(--panel); color: var(--ink); }
 #floor-zones{margin-bottom:16px}
 @media(max-width:1100px){.host-layout{grid-template-columns:1fr}.host-side{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}.host-seat-panel{grid-column:1/-1}}
 @media(max-width:800px){.host-side{display:block}.host-tables{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}.host-summary{grid-template-columns:repeat(2,1fr)}.floor-row{grid-template-columns:1fr 1fr}}
-#staff-accounts-dialog{width:min(780px,95vw);max-height:92vh;overflow:auto}#staff-accounts-dialog label{display:block;font-size:12px;margin-top:15px}#staff-accounts-dialog input,#staff-accounts-dialog select{display:block;width:100%;padding:10px;margin-top:7px;border:1px solid var(--line);border-radius:4px;background:var(--bg-soft);color:var(--ink)}.staff-member{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px 0;border-bottom:1px solid var(--line);font-size:13px}.staff-member small{display:block;color:var(--muted);font-size:11px;margin-top:5px}#staff-accounts-message{font-size:12px;color:var(--gold-soft)}#staff-pin-form{padding:15px;background:var(--panel-alt);margin-top:15px}#staff-pin-form[hidden]{display:none}#staff-pin-form button{margin-top:12px}
+/* Manager / team access page */
+.team-page{min-height:100vh}
+.team-shell{margin:0 auto;padding:38px 46px 64px;max-width:1180px}
+.team-header{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:48px}
+.team-header .brand{font-size:32px}
+.team-intro{max-width:720px;margin-bottom:30px}
+.team-intro h1{font-size:clamp(42px,6vw,60px)}
+.team-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:22px;align-items:start}
+.team-panel{background:linear-gradient(180deg,rgba(28,24,22,.9),rgba(18,15,13,.96));border:1px solid var(--line);border-radius:4px;box-shadow:0 18px 40px rgba(0,0,0,.18);padding:26px}
+.team-panel h2{font-family:var(--serif);font-size:27px;margin-bottom:6px}
+.team-panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap;margin-bottom:10px}
+.team-panel-head .note,.team-panel>.note{margin-top:0}
+.team-panel form label{display:block;font-size:11px;color:var(--muted);margin-top:16px}
+.team-panel form input,.team-panel form select{display:block;width:100%;margin-top:7px;padding:11px;border-radius:3px}
+.team-panel .primary{width:100%;margin-top:22px}
+.staff-member{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
+.staff-member:last-child{border-bottom:0}
+.staff-member strong{font-size:14px;font-weight:600}
+.staff-member small{display:block;color:var(--muted);font-size:11px;margin-top:5px;letter-spacing:.02em}
+.staff-member .header-controls{justify-content:flex-end}
+.staff-you{display:inline-block;margin-left:6px;padding:2px 6px;border:1px solid var(--gold-line);border-radius:2px;color:var(--gold-soft);font-size:8px;letter-spacing:.14em;text-transform:uppercase;vertical-align:middle}
+.staff-pin-form{grid-column:1/-1;display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;padding:14px;background:var(--panel-alt);border:1px solid var(--line);border-radius:4px;margin:0}
+.staff-pin-form label{flex:1 1 220px;margin:0!important}
+.staff-pin-form input{margin-top:6px!important}
+#staff-accounts-message{font-size:11px;color:var(--gold-soft);min-height:17px;text-align:right;margin:0}
+.team-footnote{max-width:760px;margin-top:26px}
+a.secondary{display:inline-flex;align-items:center;text-decoration:none}
+.nav{text-decoration:none}
+@media(max-width:900px){.team-grid{grid-template-columns:1fr}.team-shell{padding:28px 20px 52px}.team-header{margin-bottom:34px}.team-panel{padding:20px}}
+@media(max-width:700px){.team-header{flex-direction:column;align-items:flex-start}}
+@media(max-width:560px){.staff-member{grid-template-columns:1fr}.staff-member .header-controls{justify-content:flex-start}}
 
 /* =====================================================================
    Landing-page theme
