@@ -106,7 +106,7 @@ http.createServer(async (req, res) => {
           res.setHeader('Set-Cookie',auth.clearCookie());return json(200,{ok:true});
         }
         if(name==='/api/auth/setup'){if(input.code!==undefined)auth.setupCode(input.name,input.code,input.pin);else auth.setup(input.username,input.password);await persistAuth();}
-        const token=input.code!==undefined?auth.loginCode(input.code,input.pin,req.socket.remoteAddress):auth.login(input.username,input.password,req.socket.remoteAddress);
+        const token=input.code!==undefined?auth.loginCode(input.code,input.pin,clientIp(req)):auth.login(input.username,input.password,clientIp(req));
         res.setHeader('Set-Cookie',auth.cookie(token));return json(200,{ok:true});
       }catch(e){return json(e.status || 400,{error:e.message});}
     }
