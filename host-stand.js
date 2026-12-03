@@ -385,9 +385,8 @@
     const shape = shapeFor(table);
     const size = sizeFor(table.seats);
     const selectedClass = selectedTables.has(table.id) ? " selected" : "";
-    // Colour every table by its spot on the floor, like a reservation book,
-    // then let status shading (open/dirty/off) sit on top.
-    const zoneTone = " tone-" + toneFor(table.zone + table.name);
+    // Keep open tables visually consistent; status shading (seated/dirty/off) carries meaning.
+    const zoneTone = "";
     const offset = OFFSETS[index % OFFSETS.length];
     const seats = '<span class="table-seats" title="' + esc(table.seats) + ' seats"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3"/><path d="M6.5 21c.4-4 2.7-6.2 5.5-6.2s5.1 2.2 5.5 6.2"/></svg>' + esc(table.seats) + "</span>";
     const guestBadge = seated ? '<span class="table-guests" title="' + esc(party.guests) + ' guests">' + esc(party.guests) + "</span>" : "";
