@@ -45,7 +45,7 @@ class FakePool {
   async connect() { return { query: (sql, params) => this.query(sql, params), release() {} }; }
 }
 
-const orderInput = { type: 'order', mode: 'Pickup', name: 'Live Guest', phone: '555-0101', items: [{ menuId: 'sushi-rolls-1', qty: 1 }] };
+let orderInput;
 
 async function main() {
   const quiet = console.error;
@@ -81,6 +81,10 @@ async function main() {
     assert.equal(store.health().backend, 'postgres');
     assert.equal(store.health().ready, true);
 
+    const salmonRoll = store.menu.list().find(item => item.name.startsWith('Salmon Roll'));
+    if (!salmonRoll) throw new Error('Salmon Roll missing from menu');
+    orderInput = { type: 'order', mode: 'Pickup', name: 'Live Guest', phone: '555-0101', items: [{ menuId: salmonRoll.id, qty: 1 }] };
+
     const order = store.create(orderInput);
     assert.equal(store.list().length, 1, 'create must update the in-memory list');
     assert.equal(store.list()[0].id, order.id);
@@ -94,7 +98,7 @@ async function main() {
     assert.ok(fake.inserted.requests.sql.includes('WHERE fifth_requests.revision <= EXCLUDED.revision'), 'an older revision must never overwrite a newer one');
     assert.ok(!/DELETE FROM fifth_requests\b/i.test(fake.inserted.requests.sql), 'a single write must not replace the whole table');
     assert.ok(!fake.inserted.requests.params.includes(undefined), 'bound parameters must never be undefined');
-    assert.equal(JSON.parse(fake.inserted.requests.params[30])[0].menuId, 'sushi-rolls-1', 'items must be stored as JSON');
+    assert.equal(JSON.parse(fake.inserted.requests.params[30])[0].menuId, salmonRoll.id, 'items must be stored as JSON');
     assert.match(fake.inserted.requests.params[36], /^\d{6}$/, 'the confirmation number must be persisted');
     assert.equal(fake.inserted.requests.params[37], null, 'preparing_at stays empty until the kitchen starts');
     assert.ok(fake.inserted.events, 'request events must be written');

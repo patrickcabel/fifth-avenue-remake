@@ -9,7 +9,9 @@ const dir=fs.mkdtempSync(path.join(__dirname,'store-test-notifications-'));
 const futureDate=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
 async function main(){
   const store=new ServiceStore(path.join(dir,'requests.json'));
-  const delivered=store.update(store.create({type:'order',name:'Pickup Guest',phone:'555-0101',mode:'Pickup',items:[{menuId:'appetizers-22',qty:2,price:1,name:'Fake price',note:'Extra napkins'}]}).id,{revision:1,action:'accept'});
+  const miso=store.menu.list().find(i=>i.name==='Miso Soup');
+  if(!miso)throw Error('Miso Soup missing from menu');
+  const delivered=store.update(store.create({type:'order',name:'Pickup Guest',phone:'555-0101',mode:'Pickup',items:[{menuId:miso.id,qty:2,price:1,name:'Fake price',note:'Extra napkins'}]}).id,{revision:1,action:'accept'});
   assert.equal(delivered.status,'accepted');
   let entries=store.outbox.list();
   assert.equal(entries.length,1);
@@ -57,7 +59,7 @@ async function main(){
   assert.equal(store.update(delivered.id,{revision:3,action:'complete'}).status,'completed');
   assert.equal(store.outbox.list().length,5);
 
-  const cancelledOrder=store.create({type:'order',name:'Cancel Guest',phone:'555-0107',mode:'Pickup',items:[{menuId:'appetizers-22',qty:1}]});
+  const cancelledOrder=store.create({type:'order',name:'Cancel Guest',phone:'555-0107',mode:'Pickup',items:[{menuId:miso.id,qty:1}]});
   assert.equal(store.update(cancelledOrder.id,{revision:1,action:'cancel_order',reason:'Changed plans'}).status,'cancelled');
   const cancelledEntry=store.outbox.list().find(entry=>entry.requestId===cancelledOrder.id);
   assert.equal(cancelledEntry.kind,'order_cancelled');

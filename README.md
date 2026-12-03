@@ -134,9 +134,11 @@ Pickup orders now use menu IDs, quantities, and optional item notes. Names and
 prices are resolved on the server from menu-data.json, ignoring submitted prices.
 GET /api/menu returns the available pickup menu. The New pickup order form lets
 staff search dishes, build an order, enter customer details, and submit for review.
-The catalog was extracted from the website; restaurant approval of prices and
-pickup eligibility is still required. Alcohol is excluded. Required dish choices
-are currently entered as item requests for staff review, not validated modifiers.
+The catalog is generated from the public menu with `node work/extract-menu.cjs`;
+edit menu.html, rerun that command, and restart the server after changing dishes
+or prices. Restaurant approval of prices and pickup eligibility is still required.
+Alcohol is excluded. Required dish choices are currently entered as item requests
+for staff review, not validated modifiers.
 Subtotal excludes tax; payments are not connected. Customer confirmations now
 queue through the notification outbox with retries and deliver through the
 NOTIFICATION_WEBHOOK_URL provider; set that environment value to a webhook

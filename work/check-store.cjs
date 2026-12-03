@@ -4,7 +4,9 @@ const fs = require('node:fs'), path = require('node:path');
 const dir=fs.mkdtempSync(path.join(__dirname,'store-test-')), file=path.join(dir,'requests.json');
 try {
   const store=new ServiceStore(file);
-  const input={type:'order',name:'Test Guest',phone:'555-0101',mode:'Pickup',items:[{menuId:'appetizers-22',qty:2,price:1,name:'Fake price',note:'Extra napkins'}]};
+  const miso=store.menu.list().find(i=>i.name==='Miso Soup');
+  if(!miso)throw Error('Miso Soup missing from menu');
+  const input={type:'order',name:'Test Guest',phone:'555-0101',mode:'Pickup',items:[{menuId:miso.id,qty:2,price:1,name:'Fake price',note:'Extra napkins'}]};
   assert.throws(()=>store.create({...input,mode:'Delivery'}),/pickup/);
   assert.throws(()=>store.create({...input,items:[{name:'Soup',qty:-1,price:400}]}),/Invalid/);
   const r=store.create(input);
@@ -27,7 +29,7 @@ try {
   assert.equal(r.items[0].note,'Extra napkins');
   assert.equal(r.subtotal,800);
   assert.throws(()=>store.create({...input,items:[{menuId:'missing',qty:1}]}),/sold out/);
-  assert.throws(()=>store.create({...input,items:[{menuId:'appetizers-22',qty:1.5}]}),/Invalid/);
+  assert.throws(()=>store.create({...input,items:[{menuId:miso.id,qty:1.5}]}),/Invalid/);
   assert.equal(r.status,'pending');
   assert.throws(()=>store.update(r.id,{revision:1,action:'complete'}),/not available/);
   const timed=store.update(r.id,{revision:1,action:'time',minutes:45});
@@ -85,7 +87,7 @@ try {
   assert.equal(store.create({...reservationInput,source:'staff'}).status,'pending');
   assert.equal(new ServiceStore(file).list().find(r=>r.id===staffReservation.id).status,'confirmed');
   store.pickup.update({revision:3,paused:false});
-  const dish=store.menu.list().find(i=>i.id==='appetizers-22');
+  const dish=store.menu.list().find(i=>i.id===miso.id);
   const soldOut=store.menu.update(dish.id,{revision:dish.revision,available:false});
   assert.equal(soldOut.available,false);
   assert.throws(()=>store.create(input),/sold out/);

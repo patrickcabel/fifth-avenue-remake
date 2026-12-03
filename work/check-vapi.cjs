@@ -4,13 +4,16 @@ const {handleTools,authorized,createWebhookServer,summarizeOrder,normalizePhone,
 const dir=fs.mkdtempSync(path.join(__dirname,'store-test-vapi-'));
 async function run() {
   const store=new ServiceStore(path.join(dir,'requests.json'));
+  const miso=store.menu.list().find(i=>i.name==='Miso Soup');
+  const salmonRoll=store.menu.list().find(i=>i.name.startsWith('Salmon Roll'));
+  if(!miso||!salmonRoll)throw Error('Menu fixtures missing');
   assert.equal(normalizePhone('+1 (403) 555-0123'),normalizePhone('403-555-0123'));
   assert.notEqual(normalizePhone('+44 20 7946 0018'),normalizePhone('403-555-0123'));
   assert.equal(normalizePhone('not-a-phone'),null);
   let changes=0;
   const payload=(name,args={},callId='test-call-1',toolId='tool-1')=>({message:{type:'tool-calls',call:{id:callId},toolCallList:[{id:toolId,function:{name,arguments:args}}]}});
   const invoke=(name,args,callId,toolId)=>handleTools(store,payload(name,args,callId,toolId),()=>changes++).results[0];
-  const args={name:'Test Guest',phone:'555-0101',items:[{menuId:'appetizers-22',qty:2}],customerConfirmed:true};
+  const args={name:'Test Guest',phone:'555-0101',items:[{menuId:miso.id,qty:2}],customerConfirmed:true};
   assert.ok(invoke('submit_pickup_order',{...args,customerConfirmed:false}).error);
   assert.equal(store.list().length,0);
   const order=JSON.parse(invoke('submit_pickup_order',args).result);
@@ -48,7 +51,7 @@ async function run() {
   assert.ok(invoke('get_current_order_status',{name:'Test Guest'},'new-callback-call').error);
   assert.ok(invoke('get_current_order_status',{phone:'555-0101'},'new-callback-call').error);
   assert.ok(invoke('get_current_order_status',{name:'Wrong Guest',phone:'555-0101'},'new-callback-call').error);
-  const cancelArgs={name:'Cancel Guest',phone:'555-0199',items:[{menuId:'appetizers-22',qty:1}],customerConfirmed:true};
+  const cancelArgs={name:'Cancel Guest',phone:'555-0199',items:[{menuId:miso.id,qty:1}],customerConfirmed:true};
   const cancelTarget=JSON.parse(invoke('submit_pickup_order',cancelArgs,'cancel-call').result);
   assert.equal(cancelTarget.status,'pending');
   const sameCallTarget=JSON.parse(invoke('submit_pickup_order',{...cancelArgs,name:'Same Call Guest',phone:'555-0188'},'same-call-cancel').result);
@@ -93,7 +96,7 @@ async function run() {
   const openStatus=JSON.parse(invoke('get_pickup_status',{}).result);
   assert.equal(openStatus.acceptingOrders,true);
   assert.equal(openStatus.status,'open');
-  store.menu.update('appetizers-22',{revision:0,available:false});
+  store.menu.update(miso.id,{revision:0,available:false});
   assert.ok(invoke('submit_pickup_order',args,'sold-out-call').error);
   assert.equal(JSON.parse(invoke('search_pickup_menu',{query:'Miso Soup'}).result).items.length,0);
   const batch=payload('get_pickup_status');
@@ -112,16 +115,16 @@ async function run() {
   const originalInStore=store.list().find(r=>r.id===order.orderId);
   store.update(order.orderId,{revision:originalInStore.revision,action:'ready'});
   assert.match(invoke('cancel_pickup_order',{phone:'555-0101',orderId:order.orderId},'cancel-ready').error,/ready for pickup/);
-  const acceptedTarget=store.create({...args,type:'order',mode:'Pickup',name:'Accepted Guest',phone:'555-0176',items:[{menuId:'sushi-rolls-1',qty:1}]});
+  const acceptedTarget=store.create({...args,type:'order',mode:'Pickup',name:'Accepted Guest',phone:'555-0176',items:[{menuId:salmonRoll.id,qty:1}]});
   const acceptedOrder=store.update(acceptedTarget.id,{revision:1,action:'accept'});
   assert.equal(acceptedOrder.status,'accepted');
   const cancelledAccepted=JSON.parse(invoke('cancel_pickup_order',{phone:'555-0176',orderId:acceptedTarget.id},'cancel-accepted').result);
   assert.equal(cancelledAccepted.status,'cancelled');
-  const prepTarget=store.create({...args,type:'order',mode:'Pickup',name:'Preparing Guest',phone:'555-0177',items:[{menuId:'sushi-rolls-1',qty:1}]});
+  const prepTarget=store.create({...args,type:'order',mode:'Pickup',name:'Preparing Guest',phone:'555-0177',items:[{menuId:salmonRoll.id,qty:1}]});
   const acceptedPrep=store.update(prepTarget.id,{revision:1,action:'accept'});
   assert.equal(store.update(prepTarget.id,{revision:acceptedPrep.revision,action:'prepare'}).status,'preparing');
   assert.match(invoke('cancel_pickup_order',{phone:'555-0177',orderId:prepTarget.id},'cancel-preparing').error,/started preparing/);
-  const second=store.create({...args,type:'order',mode:'Pickup',items:[{menuId:'sushi-rolls-1',qty:1}]});
+  const second=store.create({...args,type:'order',mode:'Pickup',items:[{menuId:salmonRoll.id,qty:1}]});
   const ambiguous=JSON.parse(invoke('get_current_order_status',{name:'Test Guest',phone:'555-0101'},'multiple-orders').result);
   assert.equal(ambiguous.needsSelection,true);
   assert.equal(ambiguous.found,true);
@@ -152,7 +155,7 @@ async function run() {
   assert.equal(audit[0].status,'ready');
   assert.ok(!JSON.stringify(audit).includes('Test Guest'));
   assert.ok(!JSON.stringify(audit).includes('555-0101'));
-  store.create({type:'order',mode:'Pickup',name:'Test Other',phone:'555-0101',items:[{menuId:'sushi-rolls-1',qty:1}]});
+  store.create({type:'order',mode:'Pickup',name:'Test Other',phone:'555-0101',items:[{menuId:salmonRoll.id,qty:1}]});
   assert.match(invoke('get_current_order_status',{name:'Test',phone:'555-0101'},'shared-first-name').error,/full name/);
   assert.ok(invoke('get_current_order_status',{name:'Wrong Guest',phone:'555-0101',orderId:second.id},'multiple-orders').error);
   assert.equal(JSON.parse(handleTools(restarted,payload('submit_pickup_order',args)).results[0].result).orderId,order.orderId);
