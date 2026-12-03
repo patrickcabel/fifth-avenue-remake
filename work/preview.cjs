@@ -29,6 +29,7 @@ auth.secureCookies=!!hosting.publicOrigin;
 if(demo && !auth.configured())auth.setupCode(process.env.DEMO_MANAGER_NAME || 'Demo Manager',process.env.DEMO_MANAGER_CODE,process.env.DEMO_MANAGER_PIN);
 const {BackupManager}=require('../backup-manager.cjs');
 const backups=new BackupManager(path.dirname(store.file),process.env.BACKUP_DIR || path.join(root,'backups'));
+const postgresBackup=require('../postgres-backup.cjs');
 function scheduledBackup(){try{backups.due();}catch{console.error('Automatic backup failed. Check the backup folder and available disk space.');}}
 scheduledBackup();const backupTimer=setInterval(scheduledBackup,60000);backupTimer.unref?.();
 const subscribers = new Set();
@@ -146,7 +147,17 @@ http.createServer(async (req, res) => {
     if (req.method === 'GET' && name === '/api/requests') {sweepNoShows();return json(200,store.list().map(r=>r.type==='reservation'&&['pending','confirmed'].includes(r.status)?{...r,reservationCheck:store.reservationCheck(r)}:r));}
     if (req.method === 'GET' && name === '/api/notifications') return json(200,store.outbox.list());
     if (req.method === 'GET' && name === '/api/phone-agent') return json(200,recentToolCalls());
-    if(req.method==='GET' && name==='/api/backups')return json(200,backups.status());
+    if(req.method==='GET' && name==='/api/backups')return json(200,store.backend==='postgres'?{backend:'postgres',snapshots:[],total:0,latestBackupAt:null,lastError:null}:{backend:'json',...backups.status()});
+    if(req.method==='GET' && name==='/api/backups/export'){
+      if(staffSession.role!=='manager')return json(403,{error:'Manager access required.'});
+      if(store.backend!=='postgres')return json(400,{error:'Database export is only available for hosted Postgres.'});
+      try{
+        const snapshot=await postgresBackup.exportDatabase(store.pool);
+        const filename='fifth-avenue-db-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+        res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Content-Disposition':'attachment; filename="'+filename+'"','Cache-Control':'no-store'});
+        return res.end(JSON.stringify(snapshot));
+      }catch(error){return json(500,{error:'Could not export the database: '+error.message});}
+    }
     if(req.method==='GET' && name==='/api/reservation-rules')return json(200,store.reservationRules.get());
     if(req.method==='GET' && name==='/api/host'){sweepNoShows();return json(200,store.hostSnapshot(new URL(req.url,'http://localhost').searchParams.get('date') || undefined));}
     if (req.method === 'GET' && name === '/api/pickup-status') return json(200,store.pickup.get());
@@ -205,7 +216,9 @@ http.createServer(async (req, res) => {
       res.end('User-agent: *\nDisallow: /\n');
       return;
     }
-    if (hosting.publicOrigin && (name === '/' || marketingPages.has(name))) {
+    // Keep the staff host root as the dashboard entry point. Other public
+    // marketing pages still redirect to the static site.
+    if (hosting.publicOrigin && name !== '/' && marketingPages.has(name)) {
       const target = new URL(req.url, 'http://localhost');
       res.writeHead(301, { 'Location': hosting.staticOrigin + target.pathname + target.search, 'Cache-Control': 'no-store' });
       res.end();

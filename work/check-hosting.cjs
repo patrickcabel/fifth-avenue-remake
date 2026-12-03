@@ -38,8 +38,8 @@ function request(url,options={},port=31987,host='demo.example.com'){return new P
   assert.equal((await request('/dashboard.html',{},31988,'fifthavenue-demo.onrender.com')).status,302);
   assert.equal((await request('/dashboard.html',{},31988,'fifthavenue-demo.onrender.com')).headers.location,'/login.html');
   const staticOrigin='https://fifthavenue-site.onrender.com';
-  assert.equal((await request('/',{},31988,'fifthavenue-demo.onrender.com')).status,301);
-  assert.equal((await request('/',{},31988,'fifthavenue-demo.onrender.com')).headers.location,staticOrigin+'/');
+  assert.equal((await request('/',{},31988,'fifthavenue-demo.onrender.com')).status,302);
+  assert.equal((await request('/',{},31988,'fifthavenue-demo.onrender.com')).headers.location,'/login.html');
   assert.equal((await request('/index.html',{},31988,'fifthavenue-demo.onrender.com')).headers.location,staticOrigin+'/index.html');
   assert.equal((await request('/login.html',{},31988,'fifthavenue-demo.onrender.com')).status,200);
   assert.match((await request('/robots.txt',{},31988,'fifthavenue-demo.onrender.com')).body,/Disallow/);
