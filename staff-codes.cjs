@@ -41,7 +41,7 @@ class StaffCodes{
   }
   flush(){return this.backend==='postgres'?this.writes.flush():Promise.resolve();}
   validateCode(code){if(typeof code!=='string'||!/^\d{4}$/.test(code))throw Error('Employee code must contain exactly four digits.');}
-  validatePin(pin){if(typeof pin!=='string'||!/^\d{3}$/.test(pin))throw Error('PIN must contain exactly three digits.');}
+  validatePin(pin){if(typeof pin!=='string'||!/^\d{4}$/.test(pin))throw Error('PIN must contain exactly four digits.');}
   create(input){
     this.validateCode(input.code);this.validatePin(input.pin);
     if(typeof input.name!=='string'||!input.name.trim()||input.name.length>100)throw Error('Staff name is required.');
@@ -52,7 +52,7 @@ class StaffCodes{
     this.save([...this.users,user]);return this.list().find(u=>u.id===user.id);
   }
   verify(code,pin){
-    if(typeof code!=='string'||typeof pin!=='string'||!/^\d{4}$/.test(code)||!/^\d{3}$/.test(pin))return null;
+    if(typeof code!=='string'||typeof pin!=='string'||!/^\d{4}$/.test(code)||!/^\d{4}$/.test(pin))return null;
     const user=this.users.find(u=>u.code===code);
     const hash=crypto.scryptSync(pin,user?.salt || 'invalid-staff-code',64);
     return user?.active&&crypto.timingSafeEqual(hash,Buffer.from(user.hash,'hex'))?user:null;

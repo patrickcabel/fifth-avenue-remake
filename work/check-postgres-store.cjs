@@ -175,11 +175,11 @@ async function main() {
     const auth = new StaffAuth(path.join(dir, 'staff-account.json'), { backend: 'postgres', pool: fake4 });
     await auth.ready();
     assert.equal(auth.configured(), false);
-    auth.setupCode('Live Manager', '1234', '567');
+    auth.setupCode('Live Manager', '1234', '4567');
     await auth.flush();
     assert.ok(fake4.inserted.staff, 'staff accounts must persist to Postgres');
     assert.equal(fake4.inserted.staff.params[2], '1234');
-    assert.ok(auth.loginCode('1234', '567'), 'the created code must sign in');
+    assert.ok(auth.loginCode('1234', '4567'), 'the created code must sign in');
 
     const fake5 = new FakePool({
       staff: [{ id: 'u-1', name: 'Stored Manager', code: '4321', role: 'manager', active: true, revision: 1, salt: 'salt', hash: 'hash', created_at: '1764000000000' }],

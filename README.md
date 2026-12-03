@@ -308,7 +308,7 @@ server-side push service.
 
 ## Employee codes and PINs
 
-Staff sign in with an assigned four-digit employee code and three-digit PIN.
+Staff sign in with an assigned four-digit employee code and four-digit PIN.
 Leading zeros are preserved. A new installation creates its first manager code
 on the sign-in screen. Existing managers can choose Use previous manager login,
 then open Team access from the dashboard sidebar (or header) to create employee
@@ -329,7 +329,7 @@ recovery tool from PowerShell in the project folder:
     docker compose run --rm --no-deps service-desk node work/recover-manager.cjs
     docker compose up -d service-desk
 
-Choose a manager name, four-digit code, and three-digit PIN privately. PIN entry
+Choose a manager name, four-digit code, and four-digit PIN privately. PIN entry
 is hidden and confirmed. An existing manager code can be reset; a staff code
 will not be silently promoted. The tool creates a safety backup before changing
 manager access and preserves existing credentials, orders, reservations and settings.

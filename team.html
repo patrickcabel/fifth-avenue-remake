@@ -41,11 +41,11 @@
 
       <section class="team-panel" aria-labelledby="team-add-heading">
         <h2 id="team-add-heading">Add staff member</h2>
-        <p class="note">Each person gets a unique four-digit employee code and a three-digit PIN. Managers can manage team access; staff can operate the service desk.</p>
+        <p class="note">Each person gets a unique four-digit employee code and a four-digit PIN. Managers can manage team access; staff can operate the service desk.</p>
         <form id="staff-account-form">
           <label>Name<input name="staffName" required maxlength="100" autocomplete="off"></label>
           <label>4-digit employee code<input name="code" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" required autocomplete="off" placeholder="0000"></label>
-          <label>3-digit PIN<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{3}" minlength="3" maxlength="3" required autocomplete="new-password" placeholder="000"></label>
+          <label>4-digit PIN<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" required autocomplete="new-password" placeholder="0000"></label>
           <label>Role<select name="role"><option value="staff">Staff</option><option value="manager">Manager</option></select></label>
           <button type="submit" class="primary">Add staff member</button>
         </form>

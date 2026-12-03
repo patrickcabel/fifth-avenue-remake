@@ -15,7 +15,7 @@ async function probe(hostname){return new Promise(resolve=>{
   try{
     console.log('Create or recover a manager employee code. Existing orders and reservations are preserved.');
     const name=(await ask('Manager name: ')).trim(),code=(await ask('4-digit manager code: ')).trim();
-    const pin=await ask('New 3-digit PIN (hidden): ',true),confirm=await ask('Confirm PIN (hidden): ',true);
+    const pin=await ask('New 4-digit PIN (hidden): ',true),confirm=await ask('Confirm PIN (hidden): ',true);
     if(pin!==confirm)throw Error('PINs do not match. No account changes were made.');
     const dataDir=path.dirname(process.env.DATA_FILE || path.join(__dirname,'data','requests.json'));
     const result=recoverManager(dataDir,process.env.BACKUP_DIR || path.join(__dirname,'..','backups'),{name,code,pin});

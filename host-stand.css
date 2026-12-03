@@ -439,12 +439,16 @@ body.host-mode #notice { display: none !important; }
     inset 0 0 0 1px rgba(255, 255, 255, .07), 0 14px 26px rgba(0, 0, 0, .36);
 }
 .host-table.status-dirty {
-  background: #8a5a30 !important;
+  background: var(--hs-amber) !important;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 10px 22px rgba(0, 0, 0, .32);
 }
 .host-table.status-inactive {
   background: #241f1b !important;
   opacity: .55; cursor: default;
+}
+.host-table.status-seated {
+  background: var(--hs-sage) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 10px 22px rgba(0, 0, 0, .32);
 }
 .host-table.status-seated .table-timer { color: rgba(248, 241, 231, .92); }
 .host-table.status-seated .table-timer.turn-due { color: #f0d59b; font-weight: 700; }

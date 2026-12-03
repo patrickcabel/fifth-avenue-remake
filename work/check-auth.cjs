@@ -78,10 +78,10 @@ async function run(){
   const status=JSON.parse((await request('/api/auth/status','GET',undefined,login.headers['Set-Cookie'])).body);
   assert.equal(status.authenticated,true);
   const managerSession=login.headers['Set-Cookie'];
-  const staffCreated=await request('/api/staff/accounts','POST',{name:'Test Staff',code:'0042',pin:'007',role:'staff'},managerSession);
+  const staffCreated=await request('/api/staff/accounts','POST',{name:'Test Staff',code:'0042',pin:'0007',role:'staff'},managerSession);
   assert.equal(staffCreated.code,201);
   const safeStaff=JSON.parse(staffCreated.body);assert.ok(!('hash' in safeStaff));
-  const numericLogin=await request('/api/auth/login','POST',{code:'0042',pin:'007'});
+  const numericLogin=await request('/api/auth/login','POST',{code:'0042',pin:'0007'});
   assert.equal(numericLogin.code,200);
   const staffSession=numericLogin.headers['Set-Cookie'];
   const employeeStatus=JSON.parse((await request('/api/auth/status','GET',undefined,staffSession)).body);
@@ -91,9 +91,9 @@ async function run(){
   assert.equal(staffTeam.code,302);assert.equal(staffTeam.headers.Location,'/dashboard.html');
   assert.equal((await request('/team.html','GET',undefined,managerSession)).code,200);
   assert.equal((await request('/api/staff/accounts','GET',undefined,staffSession)).code,403);
-  assert.equal((await request('/api/staff/accounts','POST',{name:'Other',code:'9999',pin:'123',role:'manager'},staffSession)).code,403);
-  assert.equal((await request('/api/staff/accounts/'+safeStaff.id,'PATCH',{action:'pin',pin:'009'},staffSession)).code,403);
-  assert.equal((await request('/api/staff/accounts/'+safeStaff.id,'PATCH',{action:'pin',pin:'009'},managerSession)).code,200);
+  assert.equal((await request('/api/staff/accounts','POST',{name:'Other',code:'9999',pin:'0123',role:'manager'},staffSession)).code,403);
+  assert.equal((await request('/api/staff/accounts/'+safeStaff.id,'PATCH',{action:'pin',pin:'0009'},staffSession)).code,403);
+  assert.equal((await request('/api/staff/accounts/'+safeStaff.id,'PATCH',{action:'pin',pin:'0009'},managerSession)).code,200);
   assert.equal((await request('/api/requests','GET',undefined,staffSession)).code,401);
   console.log('PASS: password hashing/persistence, first account setup, sessions, expiry, logout, attempt limits, protected routes, origin checks, health endpoint');
 }

@@ -57,7 +57,7 @@
         '<button type="button" class="secondary" data-active="' + escape(user.id) + '" data-name="' + escape(user.name) + '" data-next="' + (!user.active) + '"' + (self ? ' disabled title="You cannot deactivate your own account."' : '') + '>' + (user.active ? "Deactivate" : "Activate") + '</button>' +
       '</div>' +
       '<form class="staff-pin-form" data-pin-form="' + escape(user.id) + '" hidden>' +
-        '<label>New 3-digit PIN for ' + escape(user.name) + '<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{3}" minlength="3" maxlength="3" required autocomplete="new-password" placeholder="000"></label>' +
+        '<label>New 4-digit PIN for ' + escape(user.name) + '<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" required autocomplete="new-password" placeholder="0000"></label>' +
         '<button type="submit" class="secondary">Save PIN</button>' +
         '<button type="button" class="secondary" data-cancel-pin>Cancel</button>' +
       '</form>' +
