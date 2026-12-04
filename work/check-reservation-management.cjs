@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {ServiceStore}=require('../service-store.cjs');
+const {insertPending}=require('./legacy-pending.cjs');
 const {reservationSummary}=require('../reservation-vapi.cjs');
 const {buildArrivalSeries}=require('../activity-chart.js');
 const dir=fs.mkdtempSync(path.join(__dirname,'store-test-management-'));
@@ -19,7 +20,7 @@ try{
   assert.equal(arrived.status,'arrived');assert.match(reservationSummary(arrived).customerMessage,/arrived/);
   assert.equal(buildArrivalSeries(store.list(),date).hours[19].confirmed,6);
   assert.throws(()=>store.update(original.id,{...input,action:'edit_reservation',revision:3}),/not available/);
-  const pending=store.create({...input,confirmed:false});
+  const pending=insertPending(store,{...input,confirmed:undefined});
   assert.throws(()=>store.update(pending.id,{action:'arrive',revision:1}),/not available/);
   assert.throws(()=>store.update(pending.id,{action:'cancel_reservation',revision:1,reason:' '}),/reason/);
   const cancelled=store.update(pending.id,{action:'cancel_reservation',revision:1,reason:'Guest called to cancel'});

@@ -93,7 +93,7 @@ class ReservationRules {
     if(!capacityConfigured)warnings.push('Total tables and walk-in allowance are not fully configured.');
     const capacityAllowed=capacity===null||peak+tables<=capacity;
     if(!capacityAllowed)warnings.push('This booking would exceed reservation table capacity after protecting walk-in tables.');
-    return {checked:true,allowed:hoursAllowed&&capacityAllowed,hoursConfigured:day!==null,capacityConfigured,reservableTables:capacity,walkInTables:rules.walkInTables,otherTablesAtPeak:peak,requestedTables:tables,durationMinutes:duration,warnings,customerMessage:!hoursAllowed?'That time falls outside our reservation service hours. Please choose another time.':!capacityAllowed?'That time is currently at reservation capacity. Please choose another time.':'This time may be requested, but restaurant staff must still confirm your reservation.'};
+    return {checked:true,allowed:hoursAllowed&&capacityAllowed,hoursConfigured:day!==null,capacityConfigured,reservableTables:capacity,walkInTables:rules.walkInTables,otherTablesAtPeak:peak,requestedTables:tables,durationMinutes:duration,warnings,customerMessage:!hoursAllowed?'That time falls outside our reservation service hours. Please choose another time.':!capacityAllowed?'That time is currently at reservation capacity. Please choose another time.':'That time is available and your reservation will be confirmed automatically when you submit it.'};
   }
   expired(record,now=Date.now()){
     if(record.type!=='reservation'||record.status!=='confirmed')return false;

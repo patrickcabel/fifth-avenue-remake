@@ -4,7 +4,7 @@
     "async": false,
     "function": {
       "name": "check_reservation_slot",
-      "description": "Check a proposed reservation date, time and guest count against service hours and table capacity. This is a provisional one-table estimate, not confirmation; staff must assign tables.",
+      "description": "Check a proposed reservation date, time and guest count against service hours and table capacity. Uses a provisional one-table estimate; staff assign the final tables.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -57,7 +57,7 @@
     "async": false,
     "function": {
       "name": "submit_reservation_request",
-      "description": "Submit one pending reservation request per call after customer read-back approval. Staff must confirm. Retry with identical details.",
+      "description": "Submit one reservation per call after customer read-back approval. The reservation is confirmed automatically. Retry with identical details.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -108,7 +108,7 @@
     "async": false,
     "function": {
       "name": "cancel_reservation",
-      "description": "Cancel a pending or confirmed reservation before its booked time. Identify it first with get_reservation_status. Cannot cancel arrived, seated, completed, no-show or declined reservations, or one whose booked time has arrived.",
+      "description": "Cancel a reservation before its booked time. Identify it first with get_reservation_status. Cannot cancel arrived, seated, completed, no-show or declined reservations, or one whose booked time has arrived.",
       "parameters": {
         "type": "object",
         "properties": {

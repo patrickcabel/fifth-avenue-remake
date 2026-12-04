@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {ServiceStore}=require('../service-store.cjs');
+const {insertPending}=require('./legacy-pending.cjs');
 const {handleTools}=require('../vapi-webhook.cjs');
 const dir=fs.mkdtempSync(path.join(__dirname,'store-test-reservation-'));
 try {
@@ -46,16 +47,13 @@ try {
   const lateAutoCancel=JSON.parse(call('cancel_reservation',{phone:'403-555-0188'},'late-cancel').result);
   assert.equal(lateAutoCancel.alreadyCancelled,true);
   assert.match(lateAutoCancel.customerMessage,/already cancelled/);
-  const pastPending=store.create({type:'reservation',source:'staff',name:'Past Pending',phone:'403-555-0189',date,time:'13:00',guests:2});
-  const pastPendingRecords=store.list();
-  pastPendingRecords.find(r=>r.id===pastPending.id).date='2020-01-01';
-  store.commit(pastPendingRecords);
+  const pastPending=insertPending(store,{type:'reservation',source:'staff',name:'Past Pending',phone:'403-555-0189',date:'2020-01-01',time:'13:00',guests:2});
   assert.match(call('cancel_reservation',{phone:'403-555-0189'},'past-pending-cancel').error,/booking time/);
   const second=JSON.parse(call('submit_reservation_request',{...args,time:'18:00'},'another-booking-call').result);
   const multiple=JSON.parse(call('get_reservation_status',lookup,'callback').result);
   assert.equal(second.status,'confirmed');
   assert.equal(multiple.found,true);assert.equal(multiple.needsSelection,true);assert.equal(multiple.candidates.length,2);
-  const declinedTarget=store.create({type:'reservation',source:'staff',name:'Declined Guest',phone:'403-555-0177',date,time:'16:00',guests:2});
+  const declinedTarget=insertPending(store,{type:'reservation',source:'staff',name:'Declined Guest',phone:'403-555-0177',date,time:'16:00',guests:2});
   assert.equal(declinedTarget.status,'pending');
   store.update(declinedTarget.id,{revision:1,action:'decline',reason:'Fully booked'});
   const declined=JSON.parse(call('get_reservation_status',{phone:'403-555-0177',reservationId:declinedTarget.id},'callback').result);

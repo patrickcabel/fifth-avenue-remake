@@ -160,7 +160,7 @@
     <form id="reservation-form">
       <p class="eyebrow">FRONT OF HOUSE / PHONE BOOKING</p>
       <h2 id="reservation-heading">New reservation</h2>
-      <p class="note">Record a reservation taken by staff. Dates and times are in Calgary local time. Check table availability before confirming.</p>
+      <p class="note">Record a reservation taken by staff. Dates and times are in Calgary local time. Reservations are confirmed automatically when capacity allows; if the slot is unavailable, choose another time.</p>
       <div class="customer-fields">
         <label>Customer name<input name="name" required maxlength="100" autocomplete="name"></label>
         <label>Callback phone<input name="phone" type="tel" required maxlength="25" autocomplete="tel"></label>
@@ -168,7 +168,6 @@
         <label>Time · Calgary<input name="time" type="time" required></label>
         <label>Guests<input name="guests" type="number" min="1" max="30" step="1" value="2" required></label>
         <label>Tables needed<input name="tableCount" type="number" min="1" max="500" step="1" value="1" required></label>
-        <label>Reservation status<select name="status"><option value="pending">Pending review</option><option value="confirmed">Confirmed by staff</option></select></label>
       </div>
       <label>Notes<textarea name="note" maxlength="1000" placeholder="Occasion, seating preferences, or other requests"></textarea></label>
       <p id="reservation-capacity" class="note" role="status"></p>

@@ -3,7 +3,7 @@
   const form=$('#reservation-form'),dialog=$('#reservation-dialog');
   let saving=false,lastSignature='',requestKey='',editing=null;
   $('#new-reservation').addEventListener('click',()=>{
-    editing=null;$('#reservation-heading').textContent='New reservation';form.elements.status.closest('label').hidden=false;
+    editing=null;$('#reservation-heading').textContent='New reservation';
     form.reset();$('#reservation-error').textContent='';lastSignature='';requestKey='';
     const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Edmonton',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));
     form.elements.date.min=parts.year+'-'+parts.month+'-'+parts.day;
@@ -14,7 +14,6 @@
     editing=event.detail;form.reset();$('#reservation-error').textContent='';
     $('#reservation-heading').textContent='Edit reservation';
     for(const key of ['name','phone','date','time','guests','note','tableCount']) form.elements[key].value=editing[key] || (key==='tableCount'?1:'');
-    form.elements.status.closest('label').hidden=true;
     form.elements.date.removeAttribute('min');
     $('#reservation-capacity').textContent='';dialog.showModal();form.elements.date.focus();checkCapacity();
   });
@@ -23,7 +22,7 @@
   form.addEventListener('submit',async event=>{
     event.preventDefault();if(saving)return;
     const values=new FormData(form);
-    const payload={type:'reservation',source:'staff',name:values.get('name').trim(),phone:values.get('phone').trim(),date:values.get('date'),time:values.get('time'),guests:Number(values.get('guests')),tableCount:Number(values.get('tableCount')),note:values.get('note').trim(),confirmed:values.get('status')==='confirmed'};
+    const payload={type:'reservation',source:'staff',name:values.get('name').trim(),phone:values.get('phone').trim(),date:values.get('date'),time:values.get('time'),guests:Number(values.get('guests')),tableCount:Number(values.get('tableCount')),note:values.get('note').trim()};
     const signature=JSON.stringify(payload);
     if(signature!==lastSignature){lastSignature=signature;requestKey=crypto.randomUUID();}
     saving=true;$('#reservation-error').textContent='';
@@ -32,7 +31,7 @@
       const response=await fetch(editing ? '/api/requests/'+editing.id : '/api/requests',{method:editing?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(editing ? {...payload,action:'edit_reservation',revision:editing.revision} : {...payload,requestKey})});
       const result=await response.json();if(!response.ok)throw Error(result.error || 'Could not save reservation.');
       dialog.close();window.dispatchEvent(new Event('reservation-created'));
-      $('#notice').textContent=(editing?'Reservation updated':'Reservation saved')+(result.status==='confirmed'?' · confirmed.':' · pending review.')+' No customer message sent.';
+      $('#notice').textContent=(editing?'Reservation updated':'Reservation saved')+(result.status==='confirmed'?' · confirmed.':' · saved.')+' No customer message sent.';
       setTimeout(()=>{$('#notice').textContent='';},6500);
     }catch(error){$('#reservation-error').textContent=error.message+' Your draft is still here.';}
     finally{saving=false;controls.forEach(el=>el.disabled=false);}

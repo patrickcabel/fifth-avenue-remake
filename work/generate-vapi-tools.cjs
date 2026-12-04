@@ -1,14 +1,14 @@
 const fs=require('node:fs'),path=require('node:path');
 const empty={type:'object',properties:{},additionalProperties:false};
 const tools=[
-  {name:'check_reservation_slot',description:'Check a proposed reservation date, time and guest count against service hours and table capacity. This is a provisional one-table estimate, not confirmation; staff must assign tables.',parameters:{type:'object',properties:{
+  {name:'check_reservation_slot',description:'Check a proposed reservation date, time and guest count against service hours and table capacity. Uses a provisional one-table estimate; staff assign the final tables.',parameters:{type:'object',properties:{
     date:{type:'string',description:'Future Calgary calendar date YYYY-MM-DD.'},time:{type:'string',description:'24-hour Calgary time HH:mm.'},guests:{type:'integer',minimum:1,maximum:30}
   },required:['date','time','guests'],additionalProperties:false}},
   {name:'get_reservation_context',description:'Get the current Calgary date and time before taking a reservation request. This does not check table capacity or confirm availability.',parameters:empty},
-  {name:'submit_reservation_request',description:'Submit one pending reservation request per call after customer read-back approval. Staff must confirm. Retry with identical details.',parameters:{type:'object',properties:{
+  {name:'submit_reservation_request',description:'Submit one reservation per call after customer read-back approval. The reservation is confirmed automatically. Retry with identical details.',parameters:{type:'object',properties:{
     name:{type:'string'},phone:{type:'string'},date:{type:'string',description:'Exact future date YYYY-MM-DD in Calgary, confirmed with the caller.'},time:{type:'string',description:'24-hour Calgary time HH:mm.'},guests:{type:'integer',minimum:1,maximum:30},note:{type:'string'},customerConfirmed:{type:'boolean'}
   },required:['name','phone','date','time','guests','customerConfirmed'],additionalProperties:false}},
-  {name:'cancel_reservation',description:'Cancel a pending or confirmed reservation before its booked time. Identify it first with get_reservation_status. Cannot cancel arrived, seated, completed, no-show or declined reservations, or one whose booked time has arrived.',parameters:{type:'object',properties:{
+  {name:'cancel_reservation',description:'Cancel a reservation before its booked time. Identify it first with get_reservation_status. Cannot cancel arrived, seated, completed, no-show or declined reservations, or one whose booked time has arrived.',parameters:{type:'object',properties:{
     phone:{type:'string',description:'Callback phone number used when booking.'},
     reservationId:{type:'string',description:'Reservation reference from the original request.'}
   },required:[],additionalProperties:false}},

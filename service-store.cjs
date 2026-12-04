@@ -489,21 +489,18 @@ class ServiceStore {
       r.timezone='America/Edmonton';
       r.durationMinutes=120;r.tableCount=input.source==='staff'?(input.tableCount??1):1;
       if(!Number.isInteger(r.tableCount)||r.tableCount<1||r.tableCount>500)throw Error('Choose a valid table count.');
-      if(input.confirmed===true){
-        const check=this.reservationCheck(r);if(!check.allowed)throw Error(check.warnings.join(' '));
-        r.status='confirmed';r.acceptedAt=Date.now();acceptedBy='staff';
-      } else if(r.source!=='staff'){
-        // Reservations arriving from an intake source (website, phone agent,
-        // integration) are confirmed automatically when the slot passes the
-        // service-hours and table-capacity check. Staff keep their explicit
-        // Pending/Confirmed choice.
-        const check=this.reservationCheck(r);
-        if(check.allowed){r.status='confirmed';r.acceptedAt=Date.now();r.confirmedAt=r.acceptedAt;acceptedBy='auto';}
-      }
+      if(input.confirmed===false)throw Error('Reservations are confirmed automatically; pending holds are no longer available.');
+      // Every reservation source — website, phone agent, integration or staff
+      // — is confirmed automatically, or rejected when the slot fails the
+      // service-hours and table-capacity check.
+      const check=this.reservationCheck(r);
+      if(!check.allowed)throw Error(check.warnings.join(' '));
+      r.status='confirmed';r.acceptedAt=Date.now();r.confirmedAt=r.acceptedAt;
+      acceptedBy=input.confirmed===true?'staff':'auto';
     }
     r.events.push({action:'created', at:r.createdAt,...(context.actor?{actor:context.actor}:{})});
     if(r.type === 'reservation' && r.status === 'confirmed') r.events.push({action:'accept',at:r.acceptedAt,source:acceptedBy||'staff'});
-    if(acceptedBy==='auto') this.enqueueCustomerNotifications(r,'accept',r.acceptedAt);
+    if(acceptedBy==='auto' && r.source!=='staff') this.enqueueCustomerNotifications(r,'accept',r.acceptedAt);
     this.commit([r,...this.records]);
     return r;
   }

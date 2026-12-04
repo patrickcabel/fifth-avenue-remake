@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {ReservationRules}=require('../reservation-rules.cjs'),{ServiceStore}=require('../service-store.cjs');
+const {insertPending}=require('./legacy-pending.cjs');
 const dir=fs.mkdtempSync(path.join(__dirname,'store-test-rules-'));
 try{
   const rules=new ReservationRules(path.join(dir,'rules.json'));
@@ -45,7 +46,7 @@ try{
   const input={type:'reservation',source:'staff',name:'Test Guest',phone:'4035550101',date:future,time:'18:00',guests:4,confirmed:true,tableCount:30};
   const full=store.create(input);
   assert.throws(()=>store.create({...input,tableCount:1}),/exceed/);
-  const pending=store.create({...input,tableCount:1,confirmed:false});
+  const pending=insertPending(store,{...input,tableCount:1,confirmed:undefined});
   assert.throws(()=>store.update(pending.id,{action:'accept',revision:1}),/exceed/);
   store.update(full.id,{action:'cancel_reservation',revision:1,reason:'Test cancellation'});
   assert.equal(store.update(pending.id,{action:'accept',revision:1}).status,'confirmed');

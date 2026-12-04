@@ -82,11 +82,12 @@ as well. Remove older instructions saying reservations or cancellations are
 unsupported.
 See CANCEL-TOOLS-SETUP.md for the step-by-step setup of the two cancellation
 tools, including the exact tool JSON, prompt blocks and test script.
-Reservation requests remain pending until staff confirms. Capacity and configured
-service hours are checked; each phone request provisionally uses one table until
-staff allocates the correct number. Defaults are 40 total tables, 10 protected
-for walk-ins, two-hour bookings, and 15-minute automatic no-show cancellation.
-Hours remain unconfigured until staff enters them.
+Reservations are confirmed automatically when submitted, from the website, the
+phone agent or the dashboard. Capacity and configured service hours are checked;
+an unavailable slot is rejected. Each phone request provisionally uses one table
+until staff allocates the correct number. Defaults are 40 total tables, 10
+protected for walk-ins, two-hour bookings, and 15-minute automatic no-show
+cancellation. Hours remain unconfigured until staff enters them.
 SMS, payment collection, and live human transfer are not
 connected. The agent must explain these limits.
 

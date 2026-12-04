@@ -69,13 +69,13 @@ Vapi reservation tools are available for account-side setup:
 get_reservation_context, submit_reservation_request, get_reservation_status,
 check_reservation_slot, cancel_reservation.
 Submissions use exact future Calgary dates/times and deduplicate by call ID
-separately from pickup orders. Website and phone reservations are confirmed
-automatically when the requested slot passes the service-hours and capacity
-check; staff-entered reservations can still be saved as pending or confirmed.
-Status lookups use reservation name and phone. Multiple matches require selection.
-Callers can cancel a pending or confirmed reservation before its booked Calgary
-time, after an explicit read-back. Table capacity and service hours are checked
-by check_reservation_slot.
+separately from pickup orders. Reservations from every source — website, phone
+and staff — are confirmed automatically when the requested slot passes the
+service-hours and capacity check. There is no pending state for new reservations;
+an unavailable slot is rejected with an alternative suggested. Status lookups use
+reservation name and phone. Multiple matches require selection. Callers can cancel
+a reservation before its booked Calgary time, after an explicit read-back. Table
+capacity and service hours are checked by check_reservation_slot.
 
 The dashboard arrival graph shows confirmed reservation guests by hour for a
 selected Calgary calendar date, with pending requests shown separately.
@@ -85,9 +85,10 @@ Older demo reservations without calendar dates are excluded and noted.
 
 Staff can add a phone reservation from New reservation in All requests or
 Reservations. The form collects customer name, callback phone, future Calgary
-date/time, party size (1–30), and notes. Save pending for review or choose Confirmed
-by staff after checking availability. Confirmed bookings are saved atomically
-with a staff decision event. Staff-saved bookings do not queue a customer message.
+date/time, party size (1–30), and notes. Bookings are confirmed automatically
+when availability allows; there is no pending option. Confirmed bookings are saved
+atomically with a decision event. Staff-saved bookings do not queue a customer
+message.
 
 Vapi callers can check a prior order with the six-digit confirmation number and
 original callback phone, or with the customer name and original callback phone
@@ -223,8 +224,8 @@ multiple tables to a party. Capacity uses peak simultaneous confirmed, arrived,
 and seated table counts, not summed guest arrivals; seated parties count their
 actual table combination. Pending requests do not hold capacity. Confirmation and
 confirmed-booking edits recheck capacity and configured hours. A reservation from
-an online or phone source that fails the check stays pending for staff review.
-Phone requests use one provisional table and require staff review of allocation.
+any source that fails the check is rejected; callers choose another time. Phone
+requests use one provisional table and require staff review of allocation.
 
 Default reservation service hours are Mon–Fri 11:00–21:00 and Sat–Sun 12:00–21:00,
 matching https://www.fifthavenuesushi.ca/location-hours/ (checked October 30, 2026).

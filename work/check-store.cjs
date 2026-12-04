@@ -1,4 +1,5 @@
 const {ServiceStore} = require('../service-store.cjs');
+const {insertPending} = require('./legacy-pending.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const dir=fs.mkdtempSync(path.join(__dirname,'store-test-')), file=path.join(dir,'requests.json');
@@ -74,7 +75,7 @@ try {
   pastRecords.find(r=>r.id===pastReservation.id).date='2020-01-01';
   store.commit(pastRecords);
   assert.throws(()=>store.update(pastReservation.id,{revision:1,action:'cancel_reservation',reason:'Late'}),/booking time/);
-  const staffPending=store.create({...reservationInput,source:'staff',name:'Staff Pending',phone:'555-0186'});
+  const staffPending=insertPending(store,{...reservationInput,source:'staff',name:'Staff Pending',phone:'555-0186'});
   assert.equal(staffPending.status,'pending');
   assert.throws(()=>store.update(staffPending.id,{revision:1,action:'decline',reason:' '}),/reason/);
   assert.equal(store.update(staffPending.id,{revision:1,action:'decline',reason:'Fully booked'}).status,'declined');
@@ -90,8 +91,9 @@ try {
   assert.throws(()=>store.create({...reservationInput,time:'25:00'}),/valid reservation/);
   assert.throws(()=>store.create({...reservationInput,guests:0}),/Party size/);
   assert.throws(()=>store.create({...reservationInput,confirmed:true}),/Only staff/);
+  assert.throws(()=>store.create({...reservationInput,source:'staff',confirmed:false}),/pending holds are no longer available/);
   store.pickup.update({revision:2,paused:true});
-  assert.equal(store.create({...reservationInput,source:'staff'}).status,'pending');
+  assert.equal(store.create({...reservationInput,source:'staff'}).status,'confirmed');
   assert.equal(new ServiceStore(file).list().find(r=>r.id===staffReservation.id).status,'confirmed');
   store.pickup.update({revision:3,paused:false});
   const dish=store.menu.list().find(i=>i.id===miso.id);
