@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Team access · Fifth Avenue Sushi</title>
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="dashboard.css">
+  <script src="compat.js" defer></script>
+  <script src="staff-accounts.js" defer></script>
+</head>
+<body class="team-page">
+  <main class="team-shell">
+    <header class="team-header">
+      <a class="brand" href="dashboard.html">Fifth Avenue<span>SUSHI / TEAM ACCESS</span></a>
+      <div class="header-controls">
+        <span id="team-identity" class="meta"></span>
+        <a class="secondary" href="dashboard.html">Service desk</a>
+        <button id="team-logout" class="secondary" type="button">Sign out</button>
+      </div>
+    </header>
+
+    <section class="team-intro">
+      <p class="eyebrow">MANAGER / TEAM ACCESS</p>
+      <h1>Team access</h1>
+      <p class="subtitle">Create employee codes and manage who can sign in to the service desk.</p>
+    </section>
+
+    <div class="team-grid">
+      <section class="team-panel" aria-labelledby="team-list-heading">
+        <div class="team-panel-head">
+          <div>
+            <h2 id="team-list-heading">Staff accounts</h2>
+            <p id="staff-count" class="note">Loading staff accounts…</p>
+          </div>
+          <p id="staff-accounts-message" role="status" aria-live="polite"></p>
+        </div>
+        <div id="staff-accounts-list"></div>
+      </section>
+
+      <section class="team-panel" aria-labelledby="team-add-heading">
+        <h2 id="team-add-heading">Add staff member</h2>
+        <p class="note">Each person gets a unique four-digit employee code and a four-digit PIN. Managers can manage team access; staff can operate the service desk.</p>
+        <form id="staff-account-form">
+          <label>Name<input name="staffName" required maxlength="100" autocomplete="off"></label>
+          <label>4-digit employee code<input name="code" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" required autocomplete="off" placeholder="0000"></label>
+          <label>4-digit PIN<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" required autocomplete="new-password" placeholder="0000"></label>
+          <label>Role<select name="role"><option value="staff">Staff</option><option value="manager">Manager</option></select></label>
+          <button type="submit" class="primary">Add staff member</button>
+        </form>
+      </section>
+    </div>
+
+    <p class="note team-footnote">Resetting a PIN or deactivating an account signs that person out immediately. At least one manager must stay active.</p>
+  </main>
+</body>
+</html>

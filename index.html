@@ -3,6 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18607631598"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+
+      gtag('config', 'AW-18607631598');
+    </script>
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <title>Fifth Avenue Sushi | Calgary</title>
     <meta
@@ -31,6 +40,8 @@
 
         <nav class="main-nav" id="main-nav" aria-label="Main navigation">
           <a href="menu.html">Menu</a>
+
+          <a href="happy-hour.html">Happy Hour</a>
           <a href="our-chef.html">Our Chef</a>
           <a href="our-story.html">Our Story</a>
           <a href="karaoke.html">Karaoke</a>
@@ -39,21 +50,7 @@
         </nav>
 
         <div class="nav-actions">
-          <a
-            class="button button-primary"
-            href="https://fifthavenuesushi.com/?preferred_delivery=5"
-            target="_blank"
-            rel="noopener noreferrer"
-            >Order Delivery</a
-          >
-          <a
-            class="button button-secondary"
-            href="https://fifthavenuesushi.com/?preferred_delivery=1"
-            target="_blank"
-            rel="noopener noreferrer"
-            >Order Pickup</a
-          >
-          <a class="button button-ghost" href="reservations.html">Reserve a Table</a>
+          <a class="button button-primary nav-reserve" href="reservations.html"><span class="nav-reserve-long">Reserve a Table</span><span class="nav-reserve-short">Reserve</span></a>
         </div>
       </div>
     </header>
@@ -63,35 +60,15 @@
         <div class="container hero-grid">
           <div class="hero-copy">
             <p class="eyebrow">Downtown Calgary Luxury Dining</p>
-            <h1>Authentic Japanese cuisine, refined.</h1>
+            <h1>Authentic Japanese cuisine, <em>refined.</em></h1>
             <p class="lede">
               Discover an elevated sushi experience shaped by tradition, freshness, and the hands of
               Executive Chef Varamon Prua.
             </p>
             <div class="cta-row">
-              <a
-                class="button button-primary"
-                href="https://fifthavenuesushi.com/?preferred_delivery=5"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Order Delivery</a
-              >
-              <a
-                class="button button-secondary"
-                href="https://fifthavenuesushi.com/?preferred_delivery=1"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Order Pickup</a
-              >
+              <a class="button button-primary" href="reservations.html">Reserve a Table</a>
               <a class="button button-ghost" href="menu.html">View Menu</a>
             </div>
-          </div>
-
-          <div class="hero-visual card-panel">
-            <img
-              src="https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=1200&q=80"
-              alt="Sushi bar counter at Fifth Avenue Sushi"
-            />
           </div>
         </div>
       </section>
@@ -100,7 +77,7 @@
         <div class="container narrow">
           <p>
             Fifth Avenue Sushi brings together time-honored Japanese craftsmanship with a modern
-            Calgary dining atmosphere — a place where freshness, detail, and hospitality meet.
+            Calgary dining atmosphere — a place where <em>freshness, detail, and hospitality</em> meet.
           </p>
         </div>
       </section>
@@ -165,7 +142,7 @@
           <div class="menu-preview-grid">
             <article class="menu-preview card-panel">
               <div class="menu-preview-image">
-                <img src="https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=900&q=80" alt="Fresh sushi platter with salmon and sashimi" />
+                <img src="https://images.unsplash.com/photo-1554502078-ef0fc409efce?auto=format&fit=crop&w=900&q=80" alt="Fresh sushi platter with salmon and sashimi" />
               </div>
               <div class="menu-preview-body">
                 <h3>Sushi &amp; Sashimi</h3>
@@ -191,6 +168,34 @@
                 <h3>Drinks &amp; Sake</h3>
                 <p>Thoughtful pairings and carefully selected sake to complement every course.</p>
               </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section happy-hour-section">
+        <div class="container">
+          <div class="section-heading">
+            <p class="eyebrow">Happy Hour</p>
+            <h2>2 to 5 pm, seven days a week.</h2>
+          </div>
+
+          <div class="promo-grid">
+            <article class="promo-card card-panel">
+              <p class="eyebrow">Drink Specials</p>
+              <h3>All beers half price. All highballs $5.</h3>
+              <p>Unwind downtown with easy drinks and a bite before dinner service.</p>
+              <a class="text-link" href="happy-hour.html">See the Happy Hour menu</a>
+            </article>
+
+            <article class="promo-card card-panel">
+              <p class="eyebrow">Roll the Dice</p>
+              <h3>Roll a 6 and your next meal is free.</h3>
+              <p>
+                One roll per group. Roll a 6 and we give you a gift worth today’s food bill
+                to use on your next visit — alcohol not included.
+              </p>
+              <a class="text-link" href="happy-hour.html">How it works</a>
             </article>
           </div>
         </div>
@@ -279,6 +284,7 @@
           <div>
             <p class="eyebrow">Visit Us</p>
             <h2>118A 5th Ave SE, Calgary</h2>
+            <p class="callout-note">Open seven days a week · Free parking behind the restaurant</p>
           </div>
           <a class="button button-primary" href="location-hours.html">Plan Your Visit</a>
         </div>
@@ -312,6 +318,7 @@
 
         <div class="footer-block">
           <h3>About</h3>
+          <a href="happy-hour.html">Happy Hour</a>
           <a href="our-chef.html">Our Chef</a>
           <a href="our-story.html">Our Story</a>
           <a href="karaoke.html">Karaoke</a>
