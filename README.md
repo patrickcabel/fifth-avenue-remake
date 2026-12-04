@@ -68,9 +68,11 @@ reservation form and external ordering links are unchanged.
 Vapi reservation tools are available for account-side setup:
 get_reservation_context, submit_reservation_request, get_reservation_status,
 check_reservation_slot, cancel_reservation.
-Submission always starts pending, uses exact future Calgary dates/times, and
-deduplicates by call ID separately from pickup orders. Staff decisions appear in
-callback lookups by reservation name and phone. Multiple matches require selection.
+Submissions use exact future Calgary dates/times and deduplicate by call ID
+separately from pickup orders. Website and phone reservations are confirmed
+automatically when the requested slot passes the service-hours and capacity
+check; staff-entered reservations can still be saved as pending or confirmed.
+Status lookups use reservation name and phone. Multiple matches require selection.
 Callers can cancel a pending or confirmed reservation before its booked Calgary
 time, after an explicit read-back. Table capacity and service hours are checked
 by check_reservation_slot.
@@ -85,7 +87,7 @@ Staff can add a phone reservation from New reservation in All requests or
 Reservations. The form collects customer name, callback phone, future Calgary
 date/time, party size (1–30), and notes. Save pending for review or choose Confirmed
 by staff after checking availability. Confirmed bookings are saved atomically
-with a staff decision event; no automatic capacity check or customer SMS is sent.
+with a staff decision event. Staff-saved bookings do not queue a customer message.
 
 Vapi callers can check a prior order with the six-digit confirmation number and
 original callback phone, or with the customer name and original callback phone
@@ -174,8 +176,8 @@ no phone number, assistant, or paid call has been created automatically.
    reconnect; persist before notifying; deduplicate provider retries and prevent
    simultaneous staff decisions with transactional status transitions.
 4. Connect a phone provider and voice agent. Read back customer details before
-   submitting. Treat submissions as pending until a staff decision. Transfer
-   uncertain or unsupported requests to staff.
+   submitting. Confirm submissions automatically when they pass availability
+   checks. Transfer uncertain or unsupported requests to staff.
 5. Send customer confirmations after committed decisions using an outbox with
    retries. Keep requested and confirmed times separately. Do not report a
    customer as notified until delivery status is known.
@@ -197,8 +199,9 @@ reason. Edits retain the existing confirmation state and record before/after
 details with revision checks. Arrived, seated, completed, cancelled, and no-show
 bookings move to History. Arrived and seated guests remain in the arrival graph;
 completed, cancelled, and no-show bookings are excluded. Phone status lookups
-report these outcomes, and callers can cancel before the booked time. No customer
-messages are sent automatically.
+report these outcomes, and callers can cancel before the booked time. Automatic
+acceptance queues a customer confirmation through the outbox; staff-saved
+bookings do not.
 
 The host stand is the seating workspace for today’s service. It shows a floor map
 with zones and individual tables, a reservation timeline, upcoming and arrived
@@ -219,8 +222,9 @@ leaving 30 bookable tables. Bookings use two-hour intervals; staff can assign
 multiple tables to a party. Capacity uses peak simultaneous confirmed, arrived,
 and seated table counts, not summed guest arrivals; seated parties count their
 actual table combination. Pending requests do not hold capacity. Confirmation and
-confirmed-booking edits recheck capacity and configured hours. Phone requests use
-one provisional table and require staff review of allocation.
+confirmed-booking edits recheck capacity and configured hours. A reservation from
+an online or phone source that fails the check stays pending for staff review.
+Phone requests use one provisional table and require staff review of allocation.
 
 Default reservation service hours are Mon–Fri 11:00–21:00 and Sat–Sun 12:00–21:00,
 matching https://www.fifthavenuesushi.ca/location-hours/ (checked October 30, 2026).

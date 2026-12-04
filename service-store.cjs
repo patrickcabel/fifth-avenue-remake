@@ -460,6 +460,7 @@ class ServiceStore {
     if(r.type === 'reservation' && typeof input.referrer === 'string' && input.referrer.trim()) r.referrer = input.referrer.trim().slice(0,40);
     if(requestKey) {r.requestKey=requestKey;r.fingerprint=fingerprint;}
     if(context.source === 'vapi') {r.vapiCallId=context.callId;}
+    let acceptedBy=null;
     if (r.type === 'order') {
       if (input.mode !== 'Pickup') throw new Error('Only pickup orders are supported.');
       if (!Array.isArray(input.items) || !input.items.length || input.items.length > 50) throw new Error('Order items are required.');
@@ -488,12 +489,23 @@ class ServiceStore {
       r.timezone='America/Edmonton';
       r.durationMinutes=120;r.tableCount=input.source==='staff'?(input.tableCount??1):1;
       if(!Number.isInteger(r.tableCount)||r.tableCount<1||r.tableCount>500)throw Error('Choose a valid table count.');
-      if(input.confirmed===true){const check=this.reservationCheck(r);if(!check.allowed)throw Error(check.warnings.join(' '));}
-      if (input.confirmed === true) {r.status='confirmed';r.acceptedAt=Date.now();}
+      if(input.confirmed===true){
+        const check=this.reservationCheck(r);if(!check.allowed)throw Error(check.warnings.join(' '));
+        r.status='confirmed';r.acceptedAt=Date.now();acceptedBy='staff';
+      } else if(r.source!=='staff'){
+        // Reservations arriving from an intake source (website, phone agent,
+        // integration) are confirmed automatically when the slot passes the
+        // service-hours and table-capacity check. Staff keep their explicit
+        // Pending/Confirmed choice.
+        const check=this.reservationCheck(r);
+        if(check.allowed){r.status='confirmed';r.acceptedAt=Date.now();r.confirmedAt=r.acceptedAt;acceptedBy='auto';}
+      }
     }
     r.events.push({action:'created', at:r.createdAt,...(context.actor?{actor:context.actor}:{})});
-    if(r.type === 'reservation' && r.status === 'confirmed') r.events.push({action:'accept',at:r.acceptedAt,source:'staff'});
-    this.commit([r,...this.records]); return r;
+    if(r.type === 'reservation' && r.status === 'confirmed') r.events.push({action:'accept',at:r.acceptedAt,source:acceptedBy||'staff'});
+    if(acceptedBy==='auto') this.enqueueCustomerNotifications(r,'accept',r.acceptedAt);
+    this.commit([r,...this.records]);
+    return r;
   }
   update(id, input, context = {}) {
     const records = this.list(), r = records.find(r=>r.id === id);

@@ -33,8 +33,9 @@ async function main(){
   assert.equal(await store.processNotifications(async()=>true),1);
 
   const reservation=store.create({type:'reservation',name:'Table Guest',phone:'555-0102',guests:4,date:futureDate,time:'19:00'});
-  const confirmed=store.update(reservation.id,{revision:1,action:'accept'});
+  const confirmed=reservation;
   assert.equal(confirmed.status,'confirmed');
+  assert.equal(confirmed.events.at(-1).source,'auto');
   assert.equal(confirmed.confirmedAt>0,true);
   entries=store.outbox.list();
   assert.equal(entries.length,3);
@@ -44,13 +45,13 @@ async function main(){
   assert.equal(entries[2].message.confirmedAt,confirmed.confirmedAt);
   assert.equal(await store.processNotifications(async()=>true),1);
 
-  const declinedReservation=store.create({type:'reservation',name:'Declined Guest',phone:'555-0103',guests:2,date:futureDate,time:'18:00'});
+  const declinedReservation=store.create({type:'reservation',source:'staff',name:'Declined Guest',phone:'555-0103',guests:2,date:futureDate,time:'18:00'});
   assert.equal(store.update(declinedReservation.id,{revision:1,action:'decline',reason:'Fully booked'}).status,'declined');
   assert.equal(store.outbox.list()[3].kind,'reservation_declined');
   assert.equal(store.outbox.list()[3].message.reason,'Fully booked');
   assert.equal(await store.processNotifications(async()=>true),1);
 
-  const cancelledReservation=store.create({type:'reservation',name:'Cancelled Guest',phone:'555-0104',guests:2,date:futureDate,time:'17:00'});
+  const cancelledReservation=store.create({type:'reservation',source:'staff',name:'Cancelled Guest',phone:'555-0104',guests:2,date:futureDate,time:'17:00'});
   assert.equal(store.update(cancelledReservation.id,{revision:1,action:'cancel_reservation',reason:'Private event'}).status,'cancelled');
   assert.equal(store.outbox.list()[4].kind,'reservation_cancelled');
   assert.equal(store.outbox.list()[4].message.reason,'Private event');
