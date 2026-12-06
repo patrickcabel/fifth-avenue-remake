@@ -47,7 +47,12 @@ try {
   assert.equal(defaults.summary.openTables, 20);
   assert.equal(defaults.floorRevision, 0);
   assert.equal(table('TBL-1').seats, 6);
-  assert.equal(table('TBL-19').seats, 4);
+  assert.equal(table('TBL-2').seats, 1);
+  assert.equal(table('TBL-5').seats, 2);
+  assert.equal(table('TBL-10').seats, 4);
+  assert.equal(table('TBL-13').seats, 6);
+  assert.equal(table('TBL-15').seats, 2);
+  assert.equal(table('TBL-19').seats, 6);
   assert.equal(table('TBL-19').zone, 'Main Floor');
   assert.equal(table('TBL-20').name, 'Tatami');
   assert.equal(table('TBL-20').zone, 'Tatami');
