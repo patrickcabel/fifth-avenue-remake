@@ -1099,6 +1099,29 @@ a {
 
 .menu-price-list li > span {
   min-width: 0;
+  flex: 1 1 auto;
+}
+
+.menu-item-thumb {
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+  align-self: center;
+  border: 1px solid rgba(212, 176, 106, 0.18);
+  border-radius: 4px;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.menu-price-list li:has(.menu-item-thumb) {
+  align-items: center;
+}
+
+@media (max-width: 480px) {
+  .menu-item-thumb {
+    width: 46px;
+    height: 46px;
+  }
 }
 
 .menu-price-list data {

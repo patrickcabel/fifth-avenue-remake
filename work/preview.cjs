@@ -232,11 +232,16 @@ http.createServer(async (req, res) => {
   }
   const file = path.resolve(root, '.' + (name === '/' ? '/dashboard.html' : name));
   if (!file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
-  if (!['.html','.js','.css','.svg'].includes(path.extname(file)) || path.relative(root,file).includes(path.sep)) { res.writeHead(404).end(); return; }
+  const relative = path.relative(root, file);
+  const inImages = relative.startsWith('images' + path.sep);
+  const allowed = inImages
+    ? ['.jpg', '.jpeg', '.png', '.webp', '.avif']
+    : ['.html', '.js', '.css', '.svg'];
+  if (!allowed.includes(path.extname(file).toLowerCase()) || (relative.includes(path.sep) && !inImages)) { res.writeHead(404).end(); return; }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404).end(); return; }
     res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Content-Type', ({'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'})[path.extname(file)] || 'application/octet-stream');
+    res.setHeader('Content-Type', ({'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp','.avif':'image/avif'})[path.extname(file).toLowerCase()] || 'application/octet-stream');
     res.end(data);
   });
 }).listen(hosting.port, process.env.BIND_HOST || '127.0.0.1', () => console.log('Live preview: http://localhost:' + hosting.port + '/dashboard.html'));

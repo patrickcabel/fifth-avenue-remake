@@ -46,6 +46,16 @@ for (const name of files) {
   fs.copyFileSync(source, path.join(out, name));
 }
 
+// Menu photos and other public imagery live under images/. Copy the tree so
+// the static site serves the same thumbnails as the dev server.
+const images = path.join(root, 'images');
+if (fs.existsSync(images)) {
+  fs.cpSync(images, path.join(out, 'images'), {
+    recursive: true,
+    filter: (source) => !source.endsWith('.md') && !path.basename(source).startsWith('.'),
+  });
+}
+
 fs.writeFileSync(path.join(out, 'site-config.js'), 'window.FIFTH_AVENUE_API = ' + JSON.stringify(api) + ';\n');
 fs.writeFileSync(path.join(out, 'robots.txt'), 'User-agent: *\nAllow: /\n');
 
