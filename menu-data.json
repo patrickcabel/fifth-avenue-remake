@@ -359,7 +359,7 @@
   {
     "id": "party-trays-2",
     "category": "Party Trays",
-    "name": "Platter B (5 rolls / 44 pcs)",
+    "name": "Platter B (7 items / 44 pcs)",
     "price": 9900,
     "available": true
   },
@@ -491,14 +491,14 @@
   },
   {
     "id": "lunch-1",
-    "category": "Lunch — Bento Box",
+    "category": "Lunch ΓÇö Bento Box",
     "name": "Bento Plate A",
     "price": 3000,
     "available": true
   },
   {
     "id": "lunch-2",
-    "category": "Lunch — Bento Box",
+    "category": "Lunch ΓÇö Bento Box",
     "name": "Bento Plate B",
     "price": 3500,
     "available": true
@@ -527,7 +527,7 @@
   {
     "id": "desserts-1",
     "category": "Desserts",
-    "name": "Crème Brûlée",
+    "name": "Cr├¿me Br├╗l├⌐e",
     "price": 700,
     "available": true
   },
