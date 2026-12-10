@@ -45,7 +45,7 @@ services:
     staticPublishPath: ./dist
     envVars:
       - key: API_ORIGIN
-        value: https://fifth-avenue-demo.onrender.com
+        value: https://app.fifthavenuesushi.ca
 databases:
   - name: fifth_avenue_db
     plan: free
