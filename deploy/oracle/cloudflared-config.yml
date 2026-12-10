@@ -1,5 +1,8 @@
-tunnel: be7634bc-515b-42c2-9b81-870256bb69aa
-credentials-file: /etc/cloudflared/creds/be7634bc-515b-42c2-9b81-870256bb69aa.json
+# Cloudflared locally-managed tunnel for the Fifth Avenue staff backend.
+# See README §6. Replace <UUID> with `cloudflared tunnel list` output and put
+# the matching ~/.cloudflared/<UUID>.json in cloudflared-creds/.
+tunnel: REPLACE_WITH_TUNNEL_UUID
+credentials-file: /etc/cloudflared/creds/REPLACE_WITH_TUNNEL_UUID.json
 
 ingress:
   - hostname: app.fifthavenuesushi.ca
