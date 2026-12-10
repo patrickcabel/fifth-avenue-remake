@@ -40,6 +40,7 @@
 
         <nav class="main-nav" id="main-nav" aria-label="Main navigation">
           <a href="menu.html">Menu</a>
+          <a href="index.html#daily-deals">Daily Deals</a>
 
           <a href="happy-hour.html">Happy Hour</a>
           <a href="our-chef.html">Our Chef</a>
@@ -79,6 +80,266 @@
             Fifth Avenue Sushi brings together time-honored Japanese craftsmanship with a modern
             Calgary dining atmosphere — a place where <em>freshness, detail, and hospitality</em> meet.
           </p>
+        </div>
+      </section>
+
+      <section class="section deals-section" id="daily-deals" aria-labelledby="daily-deals-title">
+        <div class="container">
+          <div class="section-heading deals-heading">
+            <p class="eyebrow">Daily Deals</p>
+            <h2 id="daily-deals-title">Seven days. Seven reasons to come downtown.</h2>
+            <p class="deals-lede">
+              A new offer every day of the week — lunch sets, ramen nights, date-night dinners, and
+              late-night sushi. Swipe through the week or jump straight to today.
+            </p>
+            <p class="deals-today" data-deals-today hidden></p>
+          </div>
+
+          <div class="deals-carousel" data-deals-carousel>
+            <div
+              class="deals-viewport"
+              tabindex="0"
+              role="group"
+              aria-roledescription="carousel"
+              aria-label="Daily deals"
+            >
+              <div class="deals-track">
+                <article
+                  class="deal-slide deal-slide--mon"
+                  data-days="1"
+                  data-day-label="Monday — Downtown Lunch Club"
+                  aria-roledescription="slide"
+                  aria-label="Monday: Downtown Lunch Club"
+                >
+                  <figure class="deal-poster">
+                    <img
+                      src="images/deals/monday.png"
+                      alt="Monday Downtown Lunch Club poster: hamachi crudo, red smoked dragon or tempura salmon roll, and 1 highball for $25.50."
+                      width="1080"
+                      height="1600"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="deal-copy">
+                    <p class="deal-day">Monday</p>
+                    <h3>Downtown Lunch Club</h3>
+                    <ul class="deal-items">
+                      <li>Hamachi crudo</li>
+                      <li>Red smoked dragon <em>or</em> tempura salmon roll</li>
+                      <li>1 highball</li>
+                    </ul>
+                    <p class="deal-price"><span>The lunch set</span><strong>$25.50</strong></p>
+                    <div class="deal-actions">
+                      <a class="button button-primary" href="reservations.html">Reserve a Table</a>
+                      <a class="text-link" href="menu.html">See the full menu</a>
+                    </div>
+                  </div>
+                </article>
+
+                <article
+                  class="deal-slide deal-slide--tue"
+                  data-days="2"
+                  data-day-label="Tuesday — Ramen Night"
+                  aria-roledescription="slide"
+                  aria-label="Tuesday: Ramen Night"
+                >
+                  <figure class="deal-poster">
+                    <img
+                      src="images/deals/tuesday.png"
+                      alt="Tuesday Ramen Night poster: ramen with chicken, beef or pork, and vegetable or pork spring rolls for $26.50."
+                      width="1080"
+                      height="1600"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="deal-copy">
+                    <p class="deal-day">Tuesday</p>
+                    <h3>Ramen Night</h3>
+                    <ul class="deal-items">
+                      <li>Ramen with chicken, beef <em>or</em> pork</li>
+                      <li>Vegetable <em>or</em> pork spring rolls</li>
+                    </ul>
+                    <p class="deal-price"><span>Bowl + bites</span><strong>$26.50</strong></p>
+                    <div class="deal-actions">
+                      <a class="button button-primary" href="reservations.html">Reserve a Table</a>
+                      <a class="text-link" href="menu.html">See the full menu</a>
+                    </div>
+                  </div>
+                </article>
+
+                <article
+                  class="deal-slide deal-slide--wed"
+                  data-days="3"
+                  data-day-label="Wednesday — Sushi Special"
+                  aria-roledescription="slide"
+                  aria-label="Wednesday: Sushi Special"
+                >
+                  <figure class="deal-poster">
+                    <img
+                      src="images/deals/wednesday.png"
+                      alt="Wednesday Sushi Special poster: avocado, cucumber or California roll, shrimp tempura, and miso soup for $18.50."
+                      width="1080"
+                      height="1600"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="deal-copy">
+                    <p class="deal-day">Wednesday</p>
+                    <h3>Sushi Special</h3>
+                    <ul class="deal-items">
+                      <li>Avocado, cucumber <em>or</em> California roll</li>
+                      <li>Shrimp tempura</li>
+                      <li>Miso soup</li>
+                    </ul>
+                    <p class="deal-price"><span>The set</span><strong>$18.50</strong></p>
+                    <div class="deal-actions">
+                      <a class="button button-primary" href="reservations.html">Reserve a Table</a>
+                      <a class="text-link" href="menu.html">See the full menu</a>
+                    </div>
+                  </div>
+                </article>
+
+                <article
+                  class="deal-slide deal-slide--thu"
+                  data-days="4"
+                  data-day-label="Thursday — Date Night"
+                  aria-roledescription="slide"
+                  aria-label="Thursday: Date Night"
+                >
+                  <figure class="deal-poster">
+                    <img
+                      src="images/deals/thursday.png"
+                      alt="Thursday Date Night poster: crispy California roll, dynamite roll, two salmon nigiri, two tuna nigiri, and two cocktails for $36.60."
+                      width="1080"
+                      height="1600"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="deal-copy">
+                    <p class="deal-day">Thursday</p>
+                    <h3>Date Night</h3>
+                    <ul class="deal-items">
+                      <li>Crispy California roll</li>
+                      <li>Dynamite roll</li>
+                      <li>2 salmon nigiri</li>
+                      <li>2 tuna nigiri</li>
+                      <li>2 cocktails</li>
+                    </ul>
+                    <p class="deal-price"><span>Dinner for two</span><strong>$36.60</strong></p>
+                    <div class="deal-actions">
+                      <a class="button button-primary" href="reservations.html">Reserve a Table</a>
+                      <a class="text-link" href="menu.html">See the full menu</a>
+                    </div>
+                  </div>
+                </article>
+
+                <article
+                  class="deal-slide deal-slide--fri"
+                  data-days="5,6"
+                  data-day-label="Friday &amp; Saturday — Sushi &amp; Social"
+                  aria-roledescription="slide"
+                  aria-label="Friday and Saturday: Sushi and Social"
+                >
+                  <figure class="deal-poster">
+                    <img
+                      src="images/deals/friday-saturday.png"
+                      alt="Friday and Saturday Sushi and Social poster: tuna tataki sashimi times twenty and the 5th Signature Roll for $120."
+                      width="1080"
+                      height="1600"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="deal-copy">
+                    <p class="deal-day">Friday &amp; Saturday</p>
+                    <h3>Sushi &amp; Social</h3>
+                    <ul class="deal-items">
+                      <li>Tuna tataki sashimi ×20</li>
+                      <li>5th Signature Roll</li>
+                    </ul>
+                    <p class="deal-price"><span>The party platter</span><strong>$120</strong></p>
+                    <div class="deal-actions">
+                      <a class="button button-primary" href="reservations.html">Reserve a Table</a>
+                      <a class="text-link" href="menu.html">See the full menu</a>
+                    </div>
+                  </div>
+                </article>
+
+                <article
+                  class="deal-slide deal-slide--sun"
+                  data-days="0"
+                  data-day-label="Sunday — Industry Sundays"
+                  aria-roledescription="slide"
+                  aria-label="Sunday: Industry Sundays"
+                >
+                  <figure class="deal-poster">
+                    <img
+                      src="images/deals/sunday.png"
+                      alt="Sunday Industry Sundays poster: 10 percent off sushi and $5 highballs."
+                      width="1080"
+                      height="1600"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                  <div class="deal-copy">
+                    <p class="deal-day">Sunday</p>
+                    <h3>Industry Sundays</h3>
+                    <ul class="deal-items">
+                      <li>10% off sushi</li>
+                      <li>$5 highballs</li>
+                    </ul>
+                    <p class="deal-price"><span>Sushi, all night</span><strong>10% off</strong></p>
+                    <div class="deal-actions">
+                      <a class="button button-primary" href="reservations.html">Reserve a Table</a>
+                      <a class="text-link" href="menu.html">See the full menu</a>
+                    </div>
+                  </div>
+                </article>
+              </div>
+            </div>
+
+            <div class="deals-controls">
+              <button class="deals-arrow" type="button" data-deals-prev aria-label="Previous deal">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                  <path d="M15 18l-6-6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+
+              <div class="deals-dots" role="group" aria-label="Choose a day">
+                <button class="deals-dot deals-dot--mon" type="button" data-deals-dot="0" aria-label="Show Monday deal">Mon</button>
+                <button class="deals-dot deals-dot--tue" type="button" data-deals-dot="1" aria-label="Show Tuesday deal">Tue</button>
+                <button class="deals-dot deals-dot--wed" type="button" data-deals-dot="2" aria-label="Show Wednesday deal">Wed</button>
+                <button class="deals-dot deals-dot--thu" type="button" data-deals-dot="3" aria-label="Show Thursday deal">Thu</button>
+                <button class="deals-dot deals-dot--fri" type="button" data-deals-dot="4" aria-label="Show Fri–Sat deal: Friday and Saturday">Fri–Sat</button>
+                <button class="deals-dot deals-dot--sun" type="button" data-deals-dot="5" aria-label="Show Sunday deal">Sun</button>
+              </div>
+
+              <button class="deals-arrow" type="button" data-deals-next aria-label="Next deal">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                  <path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+
+              <button
+                class="deals-arrow deals-toggle"
+                type="button"
+                data-deals-toggle
+                aria-label="Pause automatic rotation"
+                aria-pressed="false"
+              >
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path class="icon-pause" d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z" />
+                  <path class="icon-play" d="M8 5.2v13.6L19 12z" />
+                </svg>
+              </button>
+            </div>
+
+            <p class="sr-only" data-deals-status aria-live="polite"></p>
+          </div>
         </div>
       </section>
 
@@ -318,6 +579,7 @@
 
         <div class="footer-block">
           <h3>About</h3>
+          <a href="index.html#daily-deals">Daily Deals</a>
           <a href="happy-hour.html">Happy Hour</a>
           <a href="our-chef.html">Our Chef</a>
           <a href="our-story.html">Our Story</a>

@@ -51,6 +51,12 @@ try {
   assert.match(fs.readFileSync(path.join(out, 'robots.txt'), 'utf8'), /Allow:/, 'the public site is indexable');
   assert.ok(fs.existsSync(path.join(out, 'images', 'menu', '__test-thumb.png')), 'menu photos are published');
   assert.ok(!fs.existsSync(path.join(out, 'images', 'menu', 'README.md')), 'photo notes are not published');
+  assert.ok(fs.existsSync(path.join(out, 'images', 'deals', 'monday.png')), 'daily deal posters are published');
+  assert.match(
+    fs.readFileSync(path.join(out, 'index.html'), 'utf8'),
+    /data-deals-carousel/,
+    'the homepage features the daily deals carousel'
+  );
 
   execFileSync(process.execPath, [build], {
     env: { ...process.env, STATIC_OUT: outSameOrigin, API_ORIGIN: '' },
