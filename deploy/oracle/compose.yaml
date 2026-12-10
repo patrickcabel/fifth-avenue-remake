@@ -106,10 +106,18 @@ services:
     image: cloudflare/cloudflared:latest
     profiles: ["tunnel"]
     restart: unless-stopped
-    command: tunnel --no-autoupdate run
+    # Locally-managed tunnel: ingress + DNS are configured from this repo,
+    # no Zero Trust dashboard required. See cloudflared-config.yml.
+    command:
+      - tunnel
+      - --no-autoupdate
+      - --config
+      - /etc/cloudflared/config.yml
+      - run
     mem_limit: 96m
-    environment:
-      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    volumes:
+      - ./cloudflared-config.yml:/etc/cloudflared/config.yml:ro
+      - ./cloudflared-creds:/etc/cloudflared/creds:ro
     depends_on:
       app:
         condition: service_healthy
