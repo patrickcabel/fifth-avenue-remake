@@ -200,7 +200,14 @@ async function main() {
     await assert.rejects(() => degraded.flush(), /connection refused/, 'flush must surface a failed write');
     assert.equal(degraded.list().length, 1, 'in-memory state must survive a failed write');
 
-    console.log('PASS: postgres pool, parameterised writes, in-memory consistency, reload, outbox payloads, staff persistence, degraded mode');
+    // 8. Self-hosted restores can opt out of TLS; managed databases keep it.
+    const { sslFor } = require('./postgres-backup.cjs');
+    assert.equal(sslFor('postgres://u:p@postgres:5432/db?sslmode=disable'), false);
+    assert.equal(sslFor('postgres://u:p@127.0.0.1:5432/db'), false);
+    assert.deepEqual(sslFor('postgres://u:p@db.example.com:5432/db'), { rejectUnauthorized: false });
+    assert.equal(sslFor('postgres://u:p@db.example.com:5432/db', { PGSSLMODE: 'disable' }), false);
+
+    console.log('PASS: postgres pool, parameterised writes, in-memory consistency, reload, outbox payloads, staff persistence, degraded mode, restore TLS mode');
   } finally {
     console.error = quiet;
   }

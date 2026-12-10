@@ -1,0 +1,122 @@
+# Fifth Avenue Sushi - production stack for a single always-on VM.
+#
+#   docker compose --profile tunnel up -d --build   # Cloudflare Tunnel (no open ports)
+#   docker compose --profile caddy  up -d --build   # Caddy + public IP (80/443)
+#
+# Copy .env.example to .env and fill it in before starting anything.
+name: fifth-avenue
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fifth_avenue
+      POSTGRES_USER: fifth_avenue
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env first.}
+      TZ: ${TZ:-America/Edmonton}
+      PGTZ: ${TZ:-America/Edmonton}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    shm_size: 256mb
+    logging: *logging
+
+  app:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    init: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: "3000"
+      BIND_HOST: 0.0.0.0
+      NODE_ENV: production
+      TZ: ${TZ:-America/Edmonton}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN in .env first.}
+      STATIC_ORIGIN: ${STATIC_ORIGIN:-}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
+      # Self-hosted Postgres has no TLS, so the pool must not demand it.
+      DATABASE_URL: postgres://fifth_avenue:${POSTGRES_PASSWORD}@postgres:5432/fifth_avenue?sslmode=disable
+      PG_POOL_MAX: ${PG_POOL_MAX:-10}
+      VAPI_WEBHOOK_SECRET: ${VAPI_WEBHOOK_SECRET:-}
+      NOTIFICATION_WEBHOOK_URL: ${NOTIFICATION_WEBHOOK_URL:-}
+      DEMO_MODE: "false"
+      DATA_FILE: /data/requests.json
+      # Small JSON copies of the staff/menu files (the app's own backup manager).
+      # Database snapshots live in ./backups and are written by backup.sh.
+      BACKUP_DIR: /data/backups
+    volumes:
+      - ./data:/data
+      - ./backups:/backups
+    expose:
+      - "3000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>r.json()).then(j=>process.exit(j.ok&&j.database&&j.database.ready?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    stop_grace_period: 20s
+    logging: *logging
+
+  # Option A: Cloudflare Tunnel. Outbound-only, works behind CGNAT, free TLS.
+  # Create the tunnel in Zero Trust -> Networks -> Tunnels, then point the public
+  # hostname at http://app:3000.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      app:
+        condition: service_healthy
+    logging: *logging
+
+  # Option B: Caddy with a public IPv4 and ports 80/443 open in the OCI
+  # security list. Automatic Let's Encrypt certificates.
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["caddy"]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-app.fifthavenuesushi.ca}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

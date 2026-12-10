@@ -14,24 +14,31 @@ function usage() {
 
 function databaseUrl() {
   const url = process.env.DATABASE_URL;
-  if (!url) throw Error('DATABASE_URL is required. Use the database External Database URL from Render.');
+  if (!url) throw Error('DATABASE_URL is required. Use the External Database URL from your database provider.');
   return url;
+}
+
+function sslFor(url, env = process.env) {
+  let parsed;
+  try { parsed = new URL(url); } catch { throw Error('DATABASE_URL is not a valid PostgreSQL URL.'); }
+  // Render's external endpoint requires TLS, but a database running beside the
+  // app (Docker, a VM) usually has TLS off. `sslmode=disable` in DATABASE_URL or
+  // PGSSLMODE=disable keeps those self-hosted restores working.
+  const mode = String(parsed.searchParams.get('sslmode') || env.PGSSLMODE || '').toLowerCase();
+  if (mode === 'disable') return false;
+  if (['localhost', '127.0.0.1', '::1'].includes(parsed.hostname)) return false;
+  return { rejectUnauthorized: false };
 }
 
 function createPool() {
   const { Pool } = require('pg');
   const url = databaseUrl();
-  let host = '';
-  try { host = new URL(url).hostname; } catch { throw Error('DATABASE_URL is not a valid PostgreSQL URL.'); }
-  const local = ['localhost', '127.0.0.1', '::1'].includes(host);
   return new Pool({
     connectionString: url,
     max: 2,
     connectionTimeoutMillis: 15000,
     idleTimeoutMillis: 5000,
-    // Render's external database endpoint requires TLS. The app's internal
-    // connection does not, so this pool is only used by the CLI.
-    ...(local ? {} : { ssl: { rejectUnauthorized: false } }),
+    ssl: sslFor(url),
   });
 }
 
@@ -110,7 +117,11 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error('Backup failed: ' + error.message);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  main().catch((error) => {
+    console.error('Backup failed: ' + error.message);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { sslFor };

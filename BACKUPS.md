@@ -59,3 +59,22 @@ The normal no-show sweep runs after startup, so overdue confirmed reservations
 may immediately be auto-cancelled under the current 15-minute policy.
 
 Do not remove the requests volume as part of normal backup or restore.
+
+## Hosted PostgreSQL
+
+When `DATABASE_URL` is set, the live data lives in PostgreSQL and the local
+snapshots above only cover the small JSON files beside it. Snapshot the database
+instead:
+
+    node work/postgres-backup.cjs export --out backups/postgres
+    node work/postgres-backup.cjs verify backups/postgres/FILE.json
+    node work/postgres-backup.cjs restore backups/postgres/FILE.json --confirm-restore
+
+Managers can download the same verified snapshot from Backups → Download database
+backup in the dashboard. Stop the app before a restore; the command writes a safety
+copy of the current database first, then replaces every table.
+
+A managed database (Render, a cloud provider) uses TLS, which the tool enables
+automatically. A database running beside the app, such as the Docker deployment in
+`deploy/oracle/`, usually has TLS off: add `?sslmode=disable` to `DATABASE_URL` or
+set `PGSSLMODE=disable` for those restores.

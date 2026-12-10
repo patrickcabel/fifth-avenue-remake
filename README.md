@@ -159,6 +159,9 @@ availability, pickup settings) and initializes the `fifth_*` schema on startup.
 Local development without `DATABASE_URL` keeps using the JSON store under
 `work/data/`, so local behaviour is unchanged.
 
+For a self-hosted server (Oracle Cloud Always Free VM, Docker Compose, Cloudflare
+Tunnel, nightly database backups), follow `deploy/oracle/README.md`.
+
 ## Next implementation milestone
 
 Vapi pickup integration scaffolding is now included. Follow
