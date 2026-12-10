@@ -1,0 +1,7 @@
+tunnel: be7634bc-515b-42c2-9b81-870256bb69aa
+credentials-file: /etc/cloudflared/creds/be7634bc-515b-42c2-9b81-870256bb69aa.json
+
+ingress:
+  - hostname: app.fifthavenuesushi.ca
+    service: http://app:3000
+  - service: http_status:404

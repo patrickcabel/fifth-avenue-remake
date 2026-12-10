@@ -10,3 +10,7 @@ dist/
 !.env.example
 
 backups/
+
+deploy/oracle/cloudflared-creds/
+deploy/oracle/data/
+deploy/oracle/.env
