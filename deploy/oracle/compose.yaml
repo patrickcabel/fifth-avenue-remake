@@ -22,6 +22,22 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env first.}
       TZ: ${TZ:-America/Edmonton}
       PGTZ: ${TZ:-America/Edmonton}
+    # Tuned for a 1 GB Always Free micro instance. The dataset is tiny.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=96MB
+      - -c
+      - effective_cache_size=256MB
+      - -c
+      - work_mem=2MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - max_connections=20
+      - -c
+      - wal_buffers=4MB
+    mem_limit: 320m
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -29,8 +45,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 20s
-    shm_size: 256mb
+      start_period: 30s
+    shm_size: 128mb
     logging: *logging
 
   app:
@@ -52,7 +68,9 @@ services:
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
       # Self-hosted Postgres has no TLS, so the pool must not demand it.
       DATABASE_URL: postgres://fifth_avenue:${POSTGRES_PASSWORD}@postgres:5432/fifth_avenue?sslmode=disable
-      PG_POOL_MAX: ${PG_POOL_MAX:-10}
+      PG_POOL_MAX: ${PG_POOL_MAX:-4}
+      # Keep the Node heap well inside the micro's RAM; swap covers the rest.
+      NODE_OPTIONS: --max-old-space-size=256
       VAPI_WEBHOOK_SECRET: ${VAPI_WEBHOOK_SECRET:-}
       NOTIFICATION_WEBHOOK_URL: ${NOTIFICATION_WEBHOOK_URL:-}
       DEMO_MODE: "false"
@@ -60,6 +78,7 @@ services:
       # Small JSON copies of the staff/menu files (the app's own backup manager).
       # Database snapshots live in ./backups and are written by backup.sh.
       BACKUP_DIR: /data/backups
+    mem_limit: 320m
     volumes:
       - ./data:/data
       - ./backups:/backups
@@ -88,6 +107,7 @@ services:
     profiles: ["tunnel"]
     restart: unless-stopped
     command: tunnel --no-autoupdate run
+    mem_limit: 96m
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
     depends_on:
