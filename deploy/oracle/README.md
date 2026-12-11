@@ -399,14 +399,35 @@ are not part of this rotation.
 spare Compose project and confirm the dashboard loads. A backup you have never
 restored is not a backup.
 
-**Updates.**
+**Automatic updates.** A systemd timer polls the public GitHub production branch,
+`demo/first-build-2026-10-30`, every two minutes, so pushes normally reach Oracle
+within two minutes. This is outbound-only: it needs no GitHub secret, webhook
+endpoint, self-hosted runner, or additional inbound firewall rule.
+
+The root-owned deploy script fast-forwards the branch, preserves the VM's live
+Cloudflare Tunnel config, rebuilds with
+`docker compose --profile tunnel up -d --build`, and waits for the app health
+check. It never runs `docker compose down` or removes volumes, so the Postgres
+`pgdata` volume remains in place. The VM's `.env`, tunnel credentials, and
+data/backups stay local and ignored by Git.
+
+One-time installation on the VM (from `/opt/fifth-avenue`):
 
 ```bash
-cd /opt/fifth-avenue
-git pull
-cd deploy/oracle
-docker compose --profile tunnel up -d --build
-docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null  # sanity
+sudo install -o root -g root -m 0755 deploy/oracle/auto-deploy.sh /usr/local/sbin/fifth-avenue-auto-deploy
+sudo install -o root -g root -m 0644 deploy/oracle/fifth-avenue-auto-deploy.service /etc/systemd/system/
+sudo install -o root -g root -m 0644 deploy/oracle/fifth-avenue-auto-deploy.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now fifth-avenue-auto-deploy.timer
+sudo systemctl start fifth-avenue-auto-deploy.service
+```
+
+Check or trigger a deployment with:
+
+```bash
+systemctl list-timers fifth-avenue-auto-deploy.timer
+sudo systemctl start fifth-avenue-auto-deploy.service
+sudo journalctl -u fifth-avenue-auto-deploy.service -n 100 --no-pager
 ```
 
 For Postgres major upgrades, take a dump first and bump the image tag deliberately.
