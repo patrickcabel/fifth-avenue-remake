@@ -56,6 +56,12 @@
   function todayCalgary() {
     return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Edmonton", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   }
+  function dateLabel(date) {
+    const parsed = new Date(date + "T12:00:00Z");
+    if (!Number.isFinite(parsed.getTime())) return date;
+    const text = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Edmonton", weekday: "long", month: "short", day: "numeric" }).format(parsed);
+    return date === todayCalgary() ? "Today · " + text : text;
+  }
   function pickupTime(r) {
     const readyAt = r.readyAt || (r.acceptedAt && r.acceptedAt + r.minutes * 60000);
     return readyAt ? clockTime(readyAt) : "";
@@ -71,7 +77,7 @@
     if (!order) {
       const editable=['pending','confirmed'].includes(r.status);
       if(editable) actions+='<button class="secondary" data-action="edit_reservation" data-id="'+escape(r.id)+'">Edit reservation</button><button class="decline" data-action="cancel_reservation" data-id="'+escape(r.id)+'">Cancel reservation</button>';
-      if(r.status==='confirmed') actions+='<button class="primary" data-action="arrive" data-id="'+escape(r.id)+'">Mark arrived</button><button class="secondary" data-action="no_show" data-id="'+escape(r.id)+'">No-show</button>';
+      if(r.status==='confirmed' && r.date===todayCalgary()) actions+='<button class="primary" data-action="arrive" data-id="'+escape(r.id)+'">Mark arrived</button><button class="secondary" data-action="no_show" data-id="'+escape(r.id)+'">No-show</button>';
       if(r.status==='cancelled') actions='<span class="meta">Cancelled: '+escape(r.cancellationReason || '')+'</span>';
       if(r.status==='arrived') actions='<span class="meta">Guests marked as arrived.</span>';
       if(r.status==='no_show') actions='<span class="meta">Guests marked as a no-show.</span>';
@@ -102,27 +108,54 @@
     $("#queue-layout").hidden = hostView;
     $("#host-stand").hidden = !hostView;
     for (const type of ["order", "reservation"]) $("#" + type + "-count").textContent = pending.filter(r => r.type === type).length;
-    $("#queue-title").textContent = ({ all: "All requests", order: "Pickup orders", reservation: "Today's reservations", history: "Request history" })[view] || "Host stand";
+    $("#queue-title").textContent = ({ all: "All requests", order: "Pickup orders", reservation: "Today & upcoming reservations", history: "Request history" })[view] || "Host stand";
     const archived=['completed','declined','cancelled','arrived','no_show','seated'];
+    const today = todayCalgary();
+    const liveReservations = requests.filter(r => r.type === "reservation" && !archived.includes(r.status) && (r.status === "pending" || r.date >= today));
+    $("#reservation-count").textContent = liveReservations.length;
     $('#history-filters').hidden=view!=='history';
     $('#pickup-history-count').textContent=requests.filter(r=>r.type==='order'&&archived.includes(r.status)).length;
     $('#reservation-history-count').textContent=requests.filter(r=>r.type==='reservation'&&archived.includes(r.status)).length;
     document.querySelectorAll('[data-history-type]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.historyType===historyType)));
     if(view==='history')$('#queue-title').textContent=historyType==='order'?'Pickup order history':'Reservation history';
     const query = $("#search").value.trim().toLowerCase();
-    const today = todayCalgary();
     const matchesSearch = (r) => (r.name + " " + r.id + " " + r.phone + " " + (r.confirmationNumber || "")).toLowerCase().includes(query);
     const visible = requests.filter(r => {
       if (view === "history") return r.type === historyType && archived.includes(r.status) && matchesSearch(r);
       if (archived.includes(r.status)) return false;
       if (view !== "all" && view !== r.type) return false;
-      // Future bookings stay out of the live queue; they remain in the arrival planner.
+      // The live queue shows today only; the reservations view also lists upcoming bookings.
       // Legacy pending requests still surface so staff can clear them.
-      if (r.type === "reservation" && r.status !== "pending" && r.date !== today) return false;
+      if (r.type === "reservation" && r.status !== "pending") {
+        if (view === "reservation") { if (r.date < today) return false; }
+        else if (r.date !== today) return false;
+      }
       return matchesSearch(r);
-    }).sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending") || b.createdAt - a.createdAt);
-    const emptyMessage = query ? 'No matching requests.' : view === "reservation" ? 'No reservations booked for today.' : 'All caught up. No requests in this queue.';
-    $("#queue").innerHTML = visible.length ? visible.map(card).join("") : '<div class="empty">' + emptyMessage + '</div>';
+    });
+    if (view === "reservation") {
+      visible.sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending") || (a.date + " " + a.time).localeCompare(b.date + " " + b.time));
+    } else {
+      visible.sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending") || b.createdAt - a.createdAt);
+    }
+    let queueHtml;
+    if (!visible.length) {
+      const emptyMessage = query ? 'No matching requests.' : view === "reservation" ? 'No reservations booked for today or upcoming.' : 'All caught up. No requests in this queue.';
+      queueHtml = '<div class="empty">' + emptyMessage + '</div>';
+    } else if (view === "reservation") {
+      let lastGroup = null;
+      queueHtml = visible.map(r => {
+        const group = r.status === "pending" ? "pending" : r.date;
+        let heading = "";
+        if (group !== lastGroup) {
+          lastGroup = group;
+          heading = '<h2 class="queue-day">' + (group === "pending" ? "Awaiting attention" : escape(dateLabel(r.date))) + '</h2>';
+        }
+        return heading + card(r);
+      }).join("");
+    } else {
+      queueHtml = visible.map(card).join("");
+    }
+    $("#queue").innerHTML = queueHtml;
     document.querySelectorAll("#queue button, #queue select").forEach(el => el.disabled = busy || !connected);
     window.dispatchEvent(new CustomEvent("service-data",{detail:{requests,view,connected}}));
   }
