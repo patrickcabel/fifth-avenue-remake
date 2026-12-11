@@ -102,7 +102,7 @@
     $("#queue-layout").hidden = hostView;
     $("#host-stand").hidden = !hostView;
     for (const type of ["order", "reservation"]) $("#" + type + "-count").textContent = pending.filter(r => r.type === type).length;
-    $("#queue-title").textContent = ({ all: "All requests", order: "Pickup orders", reservation: "Reservations", history: "Request history" })[view] || "Host stand";
+    $("#queue-title").textContent = ({ all: "All requests", order: "Pickup orders", reservation: "Today's reservations", history: "Request history" })[view] || "Host stand";
     const archived=['completed','declined','cancelled','arrived','no_show','seated'];
     $('#history-filters').hidden=view!=='history';
     $('#pickup-history-count').textContent=requests.filter(r=>r.type==='order'&&archived.includes(r.status)).length;
@@ -110,8 +110,19 @@
     document.querySelectorAll('[data-history-type]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.historyType===historyType)));
     if(view==='history')$('#queue-title').textContent=historyType==='order'?'Pickup order history':'Reservation history';
     const query = $("#search").value.trim().toLowerCase();
-    const visible = requests.filter(r => (view === "history" ? (r.type === historyType && ["completed", "declined", "cancelled", "arrived", "no_show", "seated"].includes(r.status)) : !["completed", "declined", "cancelled", "arrived", "no_show", "seated"].includes(r.status) && (view === "all" || view === r.type)) && (r.name + " " + r.id + " " + r.phone + " " + (r.confirmationNumber || "")).toLowerCase().includes(query)).sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending") || b.createdAt - a.createdAt);
-    $("#queue").innerHTML = visible.length ? visible.map(card).join("") : '<div class="empty">' + (query ? 'No matching requests.' : 'All caught up. No requests in this queue.') + '</div>';
+    const today = todayCalgary();
+    const matchesSearch = (r) => (r.name + " " + r.id + " " + r.phone + " " + (r.confirmationNumber || "")).toLowerCase().includes(query);
+    const visible = requests.filter(r => {
+      if (view === "history") return r.type === historyType && archived.includes(r.status) && matchesSearch(r);
+      if (archived.includes(r.status)) return false;
+      if (view !== "all" && view !== r.type) return false;
+      // Future bookings stay out of the live queue; they remain in the arrival planner.
+      // Legacy pending requests still surface so staff can clear them.
+      if (r.type === "reservation" && r.status !== "pending" && r.date !== today) return false;
+      return matchesSearch(r);
+    }).sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending") || b.createdAt - a.createdAt);
+    const emptyMessage = query ? 'No matching requests.' : view === "reservation" ? 'No reservations booked for today.' : 'All caught up. No requests in this queue.';
+    $("#queue").innerHTML = visible.length ? visible.map(card).join("") : '<div class="empty">' + emptyMessage + '</div>';
     document.querySelectorAll("#queue button, #queue select").forEach(el => el.disabled = busy || !connected);
     window.dispatchEvent(new CustomEvent("service-data",{detail:{requests,view,connected}}));
   }
