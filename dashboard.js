@@ -5,7 +5,7 @@
   const money = (cents) => new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(cents / 100);
   const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   let requests = [], connected = false, busy = false;
-  let view = "all", historyType = "order", decliningId, noticeTimer;
+  let view = "all", historyType = "order", reservationScope = "today", decliningId, noticeTimer;
   // Older iPads lack AbortSignal.timeout; fall back to a manual abort.
   function fetchWithTimeout(url, options = {}, ms = 8000) {
     if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
@@ -56,12 +56,6 @@
   function todayCalgary() {
     return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Edmonton", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   }
-  function dateLabel(date) {
-    const parsed = new Date(date + "T12:00:00Z");
-    if (!Number.isFinite(parsed.getTime())) return date;
-    const text = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Edmonton", weekday: "long", month: "short", day: "numeric" }).format(parsed);
-    return date === todayCalgary() ? "Today · " + text : text;
-  }
   function pickupTime(r) {
     const readyAt = r.readyAt || (r.acceptedAt && r.acceptedAt + r.minutes * 60000);
     return readyAt ? clockTime(readyAt) : "";
@@ -108,12 +102,18 @@
     $("#queue-layout").hidden = hostView;
     $("#host-stand").hidden = !hostView;
     for (const type of ["order", "reservation"]) $("#" + type + "-count").textContent = pending.filter(r => r.type === type).length;
-    $("#queue-title").textContent = ({ all: "All requests", order: "Pickup orders", reservation: "Today & upcoming reservations", history: "Request history" })[view] || "Host stand";
+    $("#queue-title").textContent = ({ all: "All requests", order: "Pickup orders", reservation: "Reservations", history: "Request history" })[view] || "Host stand";
     const archived=['completed','declined','cancelled','arrived','no_show','seated'];
     const today = todayCalgary();
     const liveReservations = requests.filter(r => r.type === "reservation" && !archived.includes(r.status) && (r.status === "pending" || r.date >= today));
+    const todayReservations = liveReservations.filter(r => r.status === "pending" || r.date === today);
+    const upcomingReservations = liveReservations.filter(r => r.status !== "pending" && r.date > today);
     $("#reservation-count").textContent = liveReservations.length;
+    $("#today-reservation-count").textContent = todayReservations.length;
+    $("#upcoming-reservation-count").textContent = upcomingReservations.length;
     $('#history-filters').hidden=view!=='history';
+    $('#reservation-scope').hidden=view!=='reservation';
+    document.querySelectorAll('[data-reservation-scope]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.reservationScope===reservationScope)));
     $('#pickup-history-count').textContent=requests.filter(r=>r.type==='order'&&archived.includes(r.status)).length;
     $('#reservation-history-count').textContent=requests.filter(r=>r.type==='reservation'&&archived.includes(r.status)).length;
     document.querySelectorAll('[data-history-type]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.historyType===historyType)));
@@ -124,11 +124,13 @@
       if (view === "history") return r.type === historyType && archived.includes(r.status) && matchesSearch(r);
       if (archived.includes(r.status)) return false;
       if (view !== "all" && view !== r.type) return false;
-      // The live queue shows today only; the reservations view also lists upcoming bookings.
+      // The live queue shows today only; the reservations view splits today from upcoming.
       // Legacy pending requests still surface so staff can clear them.
-      if (r.type === "reservation" && r.status !== "pending") {
-        if (view === "reservation") { if (r.date < today) return false; }
-        else if (r.date !== today) return false;
+      if (r.type === "reservation") {
+        if (view === "reservation") {
+          if (r.status === "pending") { if (reservationScope !== "today") return false; }
+          else if (reservationScope === "today" ? r.date !== today : r.date <= today) return false;
+        } else if (r.status !== "pending" && r.date !== today) return false;
       }
       return matchesSearch(r);
     });
@@ -137,25 +139,10 @@
     } else {
       visible.sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending") || b.createdAt - a.createdAt);
     }
-    let queueHtml;
-    if (!visible.length) {
-      const emptyMessage = query ? 'No matching requests.' : view === "reservation" ? 'No reservations booked for today or upcoming.' : 'All caught up. No requests in this queue.';
-      queueHtml = '<div class="empty">' + emptyMessage + '</div>';
-    } else if (view === "reservation") {
-      let lastGroup = null;
-      queueHtml = visible.map(r => {
-        const group = r.status === "pending" ? "pending" : r.date;
-        let heading = "";
-        if (group !== lastGroup) {
-          lastGroup = group;
-          heading = '<h2 class="queue-day">' + (group === "pending" ? "Awaiting attention" : escape(dateLabel(r.date))) + '</h2>';
-        }
-        return heading + card(r);
-      }).join("");
-    } else {
-      queueHtml = visible.map(card).join("");
-    }
-    $("#queue").innerHTML = queueHtml;
+    let emptyMessage = 'All caught up. No requests in this queue.';
+    if (query) emptyMessage = 'No matching requests.';
+    else if (view === "reservation") emptyMessage = reservationScope === "today" ? 'No reservations booked for today.' : 'No upcoming reservations.';
+    $("#queue").innerHTML = visible.length ? visible.map(card).join("") : '<div class="empty">' + emptyMessage + '</div>';
     document.querySelectorAll("#queue button, #queue select").forEach(el => el.disabled = busy || !connected);
     window.dispatchEvent(new CustomEvent("service-data",{detail:{requests,view,connected}}));
   }
@@ -163,6 +150,7 @@
     view = button.dataset.view; document.querySelectorAll("[data-view]").forEach(b => { b.classList.toggle("active", b === button); b.setAttribute("aria-current", b === button ? "page" : "false"); }); render();
   }));
   document.querySelectorAll('[data-history-type]').forEach(button=>button.addEventListener('click',()=>{historyType=button.dataset.historyType;render();}));
+  document.querySelectorAll('[data-reservation-scope]').forEach(button=>button.addEventListener('click',()=>{reservationScope=button.dataset.reservationScope;render();}));
   $("#search").addEventListener("input", render);
   $("#queue").addEventListener("change", async event => {
     const r = requests.find(r => r.id === event.target.dataset.time);
