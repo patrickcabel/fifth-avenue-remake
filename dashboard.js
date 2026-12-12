@@ -5,7 +5,7 @@
   const money = (cents) => new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(cents / 100);
   const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   let requests = [], connected = false, busy = false;
-  let view = "all", historyType = "order", reservationScope = "today", decliningId, noticeTimer;
+  let view = "all", historyType = "order", orderScope = "today", reservationScope = "today", decliningId, noticeTimer;
   // Older iPads lack AbortSignal.timeout; fall back to a manual abort.
   function fetchWithTimeout(url, options = {}, ms = 8000) {
     if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
@@ -108,11 +108,18 @@
     const liveReservations = requests.filter(r => r.type === "reservation" && !archived.includes(r.status) && (r.status === "pending" || r.date >= today));
     const todayReservations = liveReservations.filter(r => r.status === "pending" || r.date === today);
     const upcomingReservations = liveReservations.filter(r => r.status !== "pending" && r.date > today);
+    const pendingOrders = requests.filter(r => r.type === "order" && r.status === "pending");
+    const activeOrders = requests.filter(r => r.type === "order" && ["accepted", "preparing", "ready"].includes(r.status));
     $("#reservation-count").textContent = liveReservations.length;
     $("#today-reservation-count").textContent = todayReservations.length;
     $("#upcoming-reservation-count").textContent = upcomingReservations.length;
+    $("#today-order-count").textContent = pendingOrders.length;
+    $("#upcoming-order-count").textContent = activeOrders.length;
     $('#history-filters').hidden=view!=='history';
+    $('#pickup-scope').hidden=view!=='order';
+    $('#pickup-scope-note').hidden=view!=='order';
     $('#reservation-scope').hidden=view!=='reservation';
+    document.querySelectorAll('[data-pickup-scope]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.pickupScope===orderScope)));
     document.querySelectorAll('[data-reservation-scope]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.reservationScope===reservationScope)));
     $('#pickup-history-count').textContent=requests.filter(r=>r.type==='order'&&archived.includes(r.status)).length;
     $('#reservation-history-count').textContent=requests.filter(r=>r.type==='reservation'&&archived.includes(r.status)).length;
@@ -124,8 +131,11 @@
       if (view === "history") return r.type === historyType && archived.includes(r.status) && matchesSearch(r);
       if (archived.includes(r.status)) return false;
       if (view !== "all" && view !== r.type) return false;
-      // The live queue shows today only; the reservations view splits today from upcoming.
-      // Legacy pending requests still surface so staff can clear them.
+      // The all-requests queue shows today's confirmed reservations and retains
+      // legacy pending requests; dedicated views split their queues by workflow.
+      if (r.type === "order" && view === "order") {
+        if (orderScope === "today" ? r.status !== "pending" : !["accepted", "preparing", "ready"].includes(r.status)) return false;
+      }
       if (r.type === "reservation") {
         if (view === "reservation") {
           if (r.status === "pending") { if (reservationScope !== "today") return false; }
@@ -136,11 +146,15 @@
     });
     if (view === "reservation") {
       visible.sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending") || (a.date + " " + a.time).localeCompare(b.date + " " + b.time));
+    } else if (view === "order" && orderScope === "upcoming") {
+      const dueAt = (r) => r.readyAt || (r.acceptedAt && r.acceptedAt + r.minutes * 60000) || r.createdAt;
+      visible.sort((a, b) => dueAt(a) - dueAt(b));
     } else {
       visible.sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending") || b.createdAt - a.createdAt);
     }
     let emptyMessage = 'All caught up. No requests in this queue.';
     if (query) emptyMessage = 'No matching requests.';
+    else if (view === "order") emptyMessage = orderScope === "today" ? 'No new pickup orders awaiting acceptance.' : 'No pickup orders in progress.';
     else if (view === "reservation") emptyMessage = reservationScope === "today" ? 'No reservations booked for today.' : 'No upcoming reservations.';
     $("#queue").innerHTML = visible.length ? visible.map(card).join("") : '<div class="empty">' + emptyMessage + '</div>';
     document.querySelectorAll("#queue button, #queue select").forEach(el => el.disabled = busy || !connected);
@@ -150,6 +164,7 @@
     view = button.dataset.view; document.querySelectorAll("[data-view]").forEach(b => { b.classList.toggle("active", b === button); b.setAttribute("aria-current", b === button ? "page" : "false"); }); render();
   }));
   document.querySelectorAll('[data-history-type]').forEach(button=>button.addEventListener('click',()=>{historyType=button.dataset.historyType;render();}));
+  document.querySelectorAll('[data-pickup-scope]').forEach(button=>button.addEventListener('click',()=>{orderScope=button.dataset.pickupScope;render();}));
   document.querySelectorAll('[data-reservation-scope]').forEach(button=>button.addEventListener('click',()=>{reservationScope=button.dataset.reservationScope;render();}));
   $("#search").addEventListener("input", render);
   $("#queue").addEventListener("change", async event => {
