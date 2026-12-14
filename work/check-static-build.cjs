@@ -24,6 +24,7 @@ const required = [
   'styles.css',
   'script.js',
   'reservations.js',
+  'hours-notice.js',
   'favicon.svg',
   'chopsticks-cursor.svg',
   'site-config.js',
@@ -52,6 +53,7 @@ try {
   assert.ok(fs.existsSync(path.join(out, 'images', 'menu', '__test-thumb.png')), 'menu photos are published');
   assert.ok(!fs.existsSync(path.join(out, 'images', 'menu', 'README.md')), 'photo notes are not published');
   assert.ok(fs.existsSync(path.join(out, 'images', 'deals', 'monday.png')), 'daily deal posters are published');
+  assert.ok(fs.existsSync(path.join(out, 'images', 'new-hours.jpg')), 'new hours notice is published');
   assert.match(
     fs.readFileSync(path.join(out, 'index.html'), 'utf8'),
     /data-deals-carousel/,

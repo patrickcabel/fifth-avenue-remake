@@ -20,6 +20,7 @@ const files = [
   'styles.css',
   'script.js',
   'reservations.js',
+  'hours-notice.js',
   'favicon.svg',
   'chopsticks-cursor.svg',
 ];
