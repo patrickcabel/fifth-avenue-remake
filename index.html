@@ -607,14 +607,13 @@
       </div>
     </footer>
 
-    <div id="hours-notice" class="hours-notice" hidden role="dialog" aria-modal="true" aria-label="New hours starting December 16">
-      <div class="hours-notice-backdrop" data-hours-notice-close></div>
+    <div id="hours-notice" class="hours-notice" hidden role="dialog" aria-label="New hours starting December 16">
       <div class="hours-notice-dialog card-panel">
         <button class="hours-notice-close" type="button" data-hours-notice-close aria-label="Close new hours notice">×</button>
         <img src="images/new-hours.jpg" alt="Fifth Avenue Sushi new hours, starting December 16: Monday to Thursday 11 a.m. to 12 a.m., Friday and Saturday 11 a.m. to 2 a.m., Sunday 12 p.m. to 12 a.m." />
       </div>
     </div>
-    <button id="hours-notice-reopen" class="hours-notice-reopen" type="button">New Hours</button>
+    <button id="hours-notice-reopen" class="hours-notice-reopen" type="button" hidden>New Hours</button>
 
     <script>
       const feedbackForm = document.getElementById('feedbackForm');

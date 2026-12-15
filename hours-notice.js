@@ -3,23 +3,16 @@
   const reopen = document.getElementById('hours-notice-reopen');
   if (!notice || !reopen) return;
 
-  const storageKey = 'fifth-avenue-hours-notice-december-2026';
-  const dismissed = () => {
-    try { return localStorage.getItem(storageKey) === 'dismissed'; } catch { return false; }
-  };
-  const rememberDismissal = () => {
-    try { localStorage.setItem(storageKey, 'dismissed'); } catch { /* Private browsing. */ }
-  };
-
   const open = () => {
     notice.hidden = false;
+    reopen.hidden = true;
     document.body.classList.add('hours-notice-open');
     notice.querySelector('.hours-notice-close')?.focus();
   };
   const close = () => {
     notice.hidden = true;
+    reopen.hidden = false;
     document.body.classList.remove('hours-notice-open');
-    rememberDismissal();
     reopen.focus();
   };
 
@@ -31,5 +24,5 @@
     if (event.key === 'Escape' && !notice.hidden) close();
   });
 
-  if (!dismissed()) window.setTimeout(open, 700);
+  open();
 })();
