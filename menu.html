@@ -3,9 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18607631598"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+
+      gtag('config', 'AW-18607631598');
+    </script>
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <title>Menu | Fifth Avenue Sushi</title>
-    <meta name="description" content="Explore the menu at Fifth Avenue Sushi in Calgary, featuring sushi, sashimi, hot dishes, and seasonal specialties." />
+    <meta name="description" content="The full Fifth Avenue Sushi menu in Calgary: appetizers, sashimi, sushi, rolls, special rolls, party trays, ramen, donburi, rice plates, curry, bento, stir-fry, desserts, and drinks." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -23,6 +32,8 @@
         </button>
         <nav class="main-nav" id="main-nav" aria-label="Main navigation">
           <a href="menu.html" class="active">Menu</a>
+          <a href="index.html#daily-deals">Daily Deals</a>
+          <a href="happy-hour.html">Happy Hour</a>
           <a href="our-chef.html">Our Chef</a>
           <a href="our-story.html">Our Story</a>
           <a href="karaoke.html">Karaoke</a>
@@ -30,21 +41,7 @@
           <a href="faq.html">FAQ</a>
         </nav>
         <div class="nav-actions">
-          <a
-            class="button button-primary"
-            href="https://fifthavenuesushi.com/?preferred_delivery=5"
-            target="_blank"
-            rel="noopener noreferrer"
-            >Order Delivery</a
-          >
-          <a
-            class="button button-secondary"
-            href="https://fifthavenuesushi.com/?preferred_delivery=1"
-            target="_blank"
-            rel="noopener noreferrer"
-            >Order Pickup</a
-          >
-          <a class="button button-ghost" href="reservations.html">Reserve a Table</a>
+          <a class="button button-primary nav-reserve" href="reservations.html"><span class="nav-reserve-long">Reserve a Table</span><span class="nav-reserve-short">Reserve</span></a>
         </div>
       </div>
     </header>
@@ -54,7 +51,7 @@
         <div class="container">
           <p class="eyebrow">Curated Dining</p>
           <h1>Menu</h1>
-          <p>Explore sushi, sashimi, hot dishes, lunch sets, drinks, and more. Prices are listed in CAD and may change.</p>
+          <p>Our full printed menu, from sushi and sashimi to party trays, ramen, rice plates, and drinks. Prices are listed in CAD and may change.</p>
         </div>
       </section>
 
@@ -66,143 +63,149 @@
             <p class="menu-search-status" id="menu-search-status" aria-live="polite"></p>
           </form>
           <div class="menu-full-grid">
-            <details class="menu-category" id="sushi-rolls">
-              <summary><h2>Sushi Rolls</h2><span class="menu-category-count">10 items</span></summary>
+            <details class="menu-category" id="appetizers">
+              <summary><h2>Appetizers</h2><span class="menu-category-count">18 items</span></summary>
               <ul class="menu-price-list">
-                <li><span>Spicy Salmon Roll (8 pcs) <span class="spicy-tag">Spicy</span></span><data value="18.00">$18.00</data></li>
-                <li><span>Spicy Tuna Roll (8 pcs) <span class="spicy-tag">Spicy</span></span><data value="18.00">$18.00</data></li>
-                <li><span>Salmon Roll (8 pcs)</span><data value="16.00">$16.00</data></li>
-                <li><span>Dynamite Roll (8 pcs)</span><data value="18.00">$18.00</data></li>
-                <li><span>California Roll (8 pcs)</span><data value="12.00">$12.00</data></li>
-                <li><span>Tuna Roll (8 pcs)</span><data value="16.00">$16.00</data></li>
-                <li><span>Yam Avocado Roll (8 pcs)</span><data value="15.00">$15.00</data></li>
-                <li><span>Avocado Roll (8 pcs)</span><data value="10.00">$10.00</data></li>
-                <li><span>Rainbow Roll (8 pcs)</span><data value="26.00">$26.00</data></li>
-                <li><span>Cucumber Roll (8 pcs)</span><data value="10.00">$10.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/edamame.jpg" alt="Edamame" width="56" height="56" loading="lazy" decoding="async"><span>Edamame <span class="menu-item-note">6 oz / 170 g</span></span><data value="8.00">$8.00</data></li>
+                <li><span>Gyoza AAA Beef (5 pcs)</span><data value="12.00">$12.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/takoyaki.jpg" alt="Takoyaki (5 pcs)" width="56" height="56" loading="lazy" decoding="async"><span>Takoyaki (5 pcs)</span><data value="9.00">$9.00</data></li>
+                <li><span>Spring Roll Veggie (4 pcs)</span><data value="8.00">$8.00</data></li>
+                <li><span>Spring Roll Pork (4 pcs)</span><data value="10.00">$10.00</data></li>
+                <li><span>Calamari</span><data value="12.00">$12.00</data></li>
+                <li><span>BBQ Squid <span class="menu-item-note">Whole</span></span><data value="18.00">$18.00</data></li>
+                <li><span>Chicken Karaage <span class="menu-item-note">150 g</span></span><data value="12.00">$12.00</data></li>
+                <li><span>Veggie Tempura (6 pcs)</span><data value="10.00">$10.00</data></li>
+                <li><span>Shrimp Tempura (6 pcs)</span><data value="14.00">$14.00</data></li>
+                <li><span>Yam Tempura (6 pcs)</span><data value="10.00">$10.00</data></li>
+                <li><span>Agedashi Tofu</span><data value="10.00">$10.00</data></li>
+                <li><span>AAA Beef Tataki <span class="menu-item-note">65 g</span></span><data value="28.00">$28.00</data></li>
+                <li><span>Butter Seared Tuna Tataki (6 pcs)</span><data value="24.00">$24.00</data></li>
+                <li><span>Miso Soup</span><data value="4.00">$4.00</data></li>
+                <li><span>Seaweed Salad <span class="menu-item-note">7 oz</span></span><data value="8.00">$8.00</data></li>
+                <li><span>House Salad</span><data value="8.00">$8.00</data></li>
+                <li><span>Fry Party Plate (20 pcs) <span class="menu-item-note">Pork spring roll, gyoza, takoyaki, yam, and calamari</span></span><data value="50.00">$50.00</data></li>
               </ul>
             </details>
 
             <details class="menu-category" id="sashimi">
-              <summary><h2>Sashimi</h2><span class="menu-category-count">9 items</span></summary>
+              <summary><h2>Sashimi</h2><span class="menu-category-count">3 items</span></summary>
+              <p class="menu-category-note">Salmon (BC), Haida-core tuna (BC), yellowtail, akami (Mexico), fatty yellowtail, hamachi (Japan), sweet shrimp, and ama ebi (BC).</p>
               <ul class="menu-price-list">
-                <li><span>Ebi Sashimi (2 pcs)</span><data value="8.00">$8.00</data></li>
-                <li><span>Salmon Sashimi (2 pcs)</span><data value="8.00">$8.00</data></li>
-                <li><span>Smoked Salmon Sashimi (2 pcs)</span><data value="8.00">$8.00</data></li>
-                <li><span>Unagi Sashimi (2 pcs)</span><data value="9.00">$9.00</data></li>
-                <li><span>Tuna Sashimi (2 pcs)</span><data value="8.00">$8.00</data></li>
-                <li><span>Deluxe Sashimi (8 pcs)</span><data value="36.00">$36.00</data></li>
-                <li><span>Gunkan Crab Sashimi (2 pcs)</span><data value="12.00">$12.00</data></li>
-                <li><span>Tamago Sashimi (2 pcs)</span><data value="10.00">$10.00</data></li>
-                <li><span>Toro Sashimi (2 pcs)</span><data value="10.00">$10.00</data></li>
+                <li><span>Assorted Sashimi Platter (5 pcs)</span><data value="24.00">$24.00</data></li>
+                <li><span>Assorted Sashimi Platter (10 pcs)</span><data value="46.00">$46.00</data></li>
+                <li><span>Assorted Sashimi Platter (20 pcs)</span><data value="95.00">$95.00</data></li>
               </ul>
             </details>
 
             <details class="menu-category" id="sushi-nigiri">
-              <summary><h2>Sushi (Nigiri)</h2><span class="menu-category-count">10 items</span></summary>
+              <summary><h2>Sushi (Nigiri)</h2><span class="menu-category-count">11 items</span></summary>
+              <p class="menu-category-note">Minimum 2 pieces per order. Price shown is per piece.</p>
               <ul class="menu-price-list">
-                <li><span>Salmon Sushi (1 pc)</span><data value="3.50">$3.50</data></li>
-                <li><span>Tuna Sushi (1 pc)</span><data value="3.50">$3.50</data></li>
-                <li><span>Smoked Salmon Sushi (1 pc)</span><data value="5.00">$5.00</data></li>
-                <li><span>Shrimp Sushi (1 pc)</span><data value="3.00">$3.00</data></li>
-                <li><span>Unagi Sushi (1 pc)</span><data value="4.50">$4.50</data></li>
-                <li><span>Gunkan Crab Sushi (1 pc)</span><data value="4.00">$4.00</data></li>
-                <li><span>Gunkan Tobiko Sushi (1 pc)</span><data value="4.00">$4.00</data></li>
-                <li><span>Deluxe Sushi (9 pcs)</span><data value="35.00">$35.00</data></li>
-                <li><span>Toro Sushi (1 pc)</span><data value="4.00">$4.00</data></li>
-                <li><span>Tamago Sushi (1 pc)</span><data value="3.00">$3.00</data></li>
+                <li><span>Salmon <span class="menu-item-note">Red Spring, BC</span></span><data value="3.50">$3.50</data></li>
+                <li><span>Salmon Belly <span class="menu-item-note">Aburi, lightly seared</span></span><data value="4.50">$4.50</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/tuna-nigiri.jpg" alt="Tuna" width="56" height="56" loading="lazy" decoding="async"><span>Tuna <span class="menu-item-note">Haida-core kombujime, BC</span></span><data value="3.50">$3.50</data></li>
+                <li><span>Tuna Belly <span class="menu-item-note">Kombu seaweed cured</span></span><data value="4.50">$4.50</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/akami.jpg" alt="Akami" width="56" height="56" loading="lazy" decoding="async"><span>Akami <span class="menu-item-note">Yellowfin red tuna, Mexico</span></span><data value="5.50">$5.50</data></li>
+                <li><span>Hamachi <span class="menu-item-note">Fatty amberjack, Japan</span></span><data value="5.50">$5.50</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/hamachi-belly.jpg" alt="Hamachi Belly" width="56" height="56" loading="lazy" decoding="async"><span>Hamachi Belly <span class="menu-item-note">Aburi, seared</span></span><data value="6.00">$6.00</data></li>
+                <li><span>Smoked Salmon <span class="menu-item-note">North Sea, BC</span></span><data value="5.00">$5.00</data></li>
+                <li><span>Unagi <span class="menu-item-note">Charcoal-seared BBQ eel</span></span><data value="4.50">$4.50</data></li>
+                <li><span>Ama Ebi <span class="menu-item-note">Sweet shrimp, sake arai, BC</span></span><data value="4.50">$4.50</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/shrimp-nigiri.jpg" alt="Shrimp" width="56" height="56" loading="lazy" decoding="async"><span>Shrimp <span class="menu-item-note">Cooked</span></span><data value="3.00">$3.00</data></li>
+              </ul>
+            </details>
+
+            <details class="menu-category" id="sushi-rolls">
+              <summary><h2>Rolls</h2><span class="menu-category-count">8 items</span></summary>
+              <p class="menu-category-note">Cut into 6 pieces, hosomaki style with rice inside.</p>
+              <ul class="menu-price-list">
+                <li><span>Avocado Roll</span><data value="10.00">$10.00</data></li>
+                <li><span>Cucumber Roll</span><data value="10.00">$10.00</data></li>
+                <li><span>Avocado &amp; Cucumber Roll</span><data value="10.00">$10.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/california-roll.jpg" alt="California Roll" width="56" height="56" loading="lazy" decoding="async"><span>California Roll <span class="menu-item-note">Avocado, cucumber, crabmeat</span></span><data value="12.00">$12.00</data></li>
+                <li><span>Salmon Roll <span class="menu-item-note">Salmon and cucumber</span></span><data value="16.00">$16.00</data></li>
+                <li><span>Tuna Roll <span class="menu-item-note">Tuna and cucumber</span></span><data value="16.00">$16.00</data></li>
+                <li><span>Spicy Salmon Roll <span class="spicy-tag">Spicy</span> <span class="menu-item-note">Scallion, gochujang chili paste, sesame oil, togarashi</span></span><data value="18.00">$18.00</data></li>
+                <li><span>Spicy Tuna Roll <span class="spicy-tag">Spicy</span></span><data value="18.00">$18.00</data></li>
               </ul>
             </details>
 
             <details class="menu-category" id="special-rolls">
-              <summary><h2>Special Rolls</h2><span class="menu-category-count">7 items</span></summary>
+              <summary><h2>Special Rolls</h2><span class="menu-category-count">10 items</span></summary>
+              <p class="menu-category-note">Mostly cut into 8 pieces, uramaki style with rice outside.</p>
               <ul class="menu-price-list">
-                <li><span>5th Avenue Signature Roll (8 pcs)</span><data value="30.00">$30.00</data></li>
-                <li><span>Lobster Roll (8 pcs)</span><data value="30.00">$30.00</data></li>
-                <li><span>Flying Eel Dragon Roll (8 pcs)</span><data value="26.00">$26.00</data></li>
-                <li><span>Red Smoked Dragon Roll (8 pcs)</span><data value="26.00">$26.00</data></li>
-                <li><span>Crispy Beef Roll (8 pcs)</span><data value="22.00">$22.00</data></li>
-                <li><span>Crispy California Roll (8 pcs)</span><data value="16.00">$16.00</data></li>
-                <li><span>Philadelphia Roll (8 pcs)</span><data value="18.00">$18.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/crispy-california-roll.jpg" alt="Crispy California Roll" width="56" height="56" loading="lazy" decoding="async"><span>Crispy California Roll <span class="menu-item-note">Avocado, cucumber, crabmeat, spicy mayo, tempura crumb</span></span><data value="16.00">$16.00</data></li>
+                <li><span>Philadelphia Roll <span class="menu-item-note">Cream cheese, salmon, cucumber, furikake</span></span><data value="18.00">$18.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/dynamite-roll.jpg" alt="Dynamite Roll" width="56" height="56" loading="lazy" decoding="async"><span>Dynamite Roll <span class="menu-item-note">Tempura shrimp, cucumber, spicy mayo, nitsume, tobiko</span></span><data value="18.00">$18.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/red-smoked-dragon-roll.jpg" alt="Red Smoked Dragon Roll" width="56" height="56" loading="lazy" decoding="async"><span>Red Smoked Dragon Roll <span class="menu-item-note">Tempura shrimp, avocado, cucumber, North Sea smoked salmon, spicy mayo, nitsume, tobiko</span></span><data value="26.00">$26.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/flying-eel-dragon-roll.jpg" alt="Flying Eel Dragon Roll" width="56" height="56" loading="lazy" decoding="async"><span>Flying Eel Dragon Roll <span class="menu-item-note">Tempura shrimp, avocado, cucumber, BBQ unagi, eel nitsume, mayonnaise, sesame</span></span><data value="26.00">$26.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/rainbow-roll.jpg" alt="Rainbow Roll" width="56" height="56" loading="lazy" decoding="async"><span>Rainbow Roll <span class="menu-item-note">Cucumber, crabmeat, salmon, tuna, shrimp, avocado, tobiko and masago</span></span><data value="26.00">$26.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/tempura-salmon-roll.jpg" alt="Tempura Salmon Roll" width="56" height="56" loading="lazy" decoding="async"><span>Tempura Salmon Roll <span class="menu-item-note">Salmon, avocado, tobiko, spicy mayo, nitsume, crispy onion</span></span><data value="22.00">$22.00</data></li>
+                <li><span>Tempura Yam Roll <span class="menu-item-note">Salmon, avocado, sweet potato, spicy mayo, furikake, kizami</span></span><data value="24.00">$24.00</data></li>
+                <li><span>Tempura Lobster Roll <span class="menu-item-note">PEI tempura lobster tail, cucumber, spicy mayo, tobiko, onion chips</span></span><data value="30.00">$30.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/5th-signature-roll.jpg" alt="5th Signature Roll" width="56" height="56" loading="lazy" decoding="async"><span>5th Signature Roll <span class="menu-item-note">Salmon, tuna, avocado, cucumber, spicy mayo, nitsume, garlic aioli, tobiko, onion chips</span></span><data value="30.00">$30.00</data></li>
               </ul>
             </details>
 
-            <details class="menu-category" id="mains">
-              <summary><h2>Mains</h2><span class="menu-category-count">4 items</span></summary>
+            <details class="menu-category" id="party-trays">
+              <summary><h2>Party Trays</h2><span class="menu-category-count">2 items</span></summary>
+              <p class="menu-category-note">Take-out only. Please contact the restaurant in advance for larger parties and bulk orders.</p>
               <ul class="menu-price-list">
-                <li><span>Poke Bowl</span><data value="26.00">$26.00</data></li>
-                <li><span>Unagi Don</span><data value="26.00">$26.00</data></li>
-                <li><span>Karaage Don</span><data value="20.00">$20.00</data></li>
-                <li><span>Izakaya Pork Sisig</span><data value="25.00">$25.00</data></li>
-              </ul>
-            </details>
-
-            <details class="menu-category" id="rice-vegetable-plates">
-              <summary><h2>Mains — Rice &amp; Vegetable Plates</h2><span class="menu-category-count">7 items</span></summary>
-              <p class="menu-category-note">Served with rice and mixed vegetables. Add chili oil on the side for $1.</p>
-              <ul class="menu-price-list">
-                <li><span>Wafu Bifu NY Steak (7 oz)</span><data value="46.00">$46.00</data></li>
-                <li><span>Teppanyaki NY Steak (7 oz)</span><data value="40.00">$40.00</data></li>
-                <li><span>Teriyaki Salmon</span><data value="30.00">$30.00</data></li>
-                <li><span>Lemon Garlic Snapper</span><data value="26.00">$26.00</data></li>
-                <li><span>Kakuni Braised Pork</span><data value="26.00">$26.00</data></li>
-                <li><span>Teriyaki Chicken</span><data value="22.00">$22.00</data></li>
-                <li><span>Pork Tonkatsu</span><data value="24.00">$24.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/platter-a.jpg" alt="Platter A (5 rolls / 40 pcs)" width="56" height="56" loading="lazy" decoding="async"><span>Platter A (5 rolls / 40 pcs) <span class="menu-item-note">Avocado, salmon, tuna, cucumber, and dynamite rolls (8 pcs each)</span></span><data value="69.00">$69.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/platter-b.jpg" alt="Platter B (7 items / 44 pcs)" width="56" height="56" loading="lazy" decoding="async"><span>Platter B (7 items / 44 pcs) <span class="menu-item-note">Salmon, tuna, and shrimp sushi (4 pcs each); avocado, California, rainbow, and dynamite rolls (8 pcs each)</span></span><data value="99.00">$99.00</data></li>
               </ul>
             </details>
 
             <details class="menu-category" id="ramen">
-              <summary><h2>Ramen</h2><span class="menu-category-count">4 items</span></summary>
+              <summary><h2>Ramen</h2><span class="menu-category-count">2 items</span></summary>
+              <p class="menu-category-note">Egg noodles with ramen broth, ajitama egg, corn, cabbage, onion, wakame, negi, and roasted sesame. Choose AAA beef, chicken, 24-hour braised pork, soft tofu, or plain. Add spicy chili garlic oil for $1.</p>
               <ul class="menu-price-list">
-                <li><span>Shoyu Ramen <span class="menu-item-note">Choose chicken, beef, pork, or tofu</span></span><data value="28.00">$28.00</data></li>
-                <li><span>Miso Ramen <span class="menu-item-note">Choose chicken, beef, pork, or tofu</span></span><data value="28.00">$28.00</data></li>
-                <li><span>Spicy Miso Ramen <span class="spicy-tag">Spicy</span></span><data value="29.00">$29.00</data></li>
-                <li><span>Spicy Shoyu Ramen <span class="spicy-tag">Spicy</span></span><data value="29.00">$29.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/miso-ramen.jpg" alt="Miso Ramen" width="56" height="56" loading="lazy" decoding="async"><span>Miso Ramen</span><data value="28.00">$28.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/shoyu-ramen.jpg" alt="Shoyu Ramen" width="56" height="56" loading="lazy" decoding="async"><span>Shoyu Ramen</span><data value="28.00">$28.00</data></li>
               </ul>
             </details>
 
-            <details class="menu-category" id="appetizers">
-              <summary><h2>Appetizers</h2><span class="menu-category-count">22 items</span></summary>
+            <details class="menu-category" id="donburi">
+              <summary><h2>Donburi</h2><span class="menu-category-count">6 items</span></summary>
+              <p class="menu-category-note">Rice bowls.</p>
               <ul class="menu-price-list">
-                <li><span>Edamame</span><data value="8.00">$8.00</data></li>
-                <li><span>Takoyaki (5 pcs)</span><data value="9.00">$9.00</data></li>
-                <li><span>Calamari</span><data value="12.00">$12.00</data></li>
-                <li><span>Crispy Shrimp (5 pcs)</span><data value="15.00">$15.00</data></li>
-                <li><span>Agedashi Tofu</span><data value="10.00">$10.00</data></li>
-                <li><span>Chicken Karaage</span><data value="12.00">$12.00</data></li>
-                <li><span>Yakitori Chicken</span><data value="12.00">$12.00</data></li>
-                <li><span>Pork Kakuni</span><data value="12.00">$12.00</data></li>
-                <li><span>Tuna Tataki</span><data value="24.00">$24.00</data></li>
-                <li><span>Shrimp Tempura (6 pcs)</span><data value="14.00">$14.00</data></li>
-                <li><span>Vegetable Tempura</span><data value="10.00">$10.00</data></li>
-                <li><span>Yam Tempura</span><data value="10.00">$10.00</data></li>
-                <li><span>Gyoza AAA Alberta Beef (5 pcs)</span><data value="12.00">$12.00</data></li>
-                <li><span>House / Seaweed Salad</span><data value="8.00">$8.00</data></li>
-                <li><span>Pickled Cucumbers</span><data value="8.00">$8.00</data></li>
-                <li><span>Beef Tataki (Tartar)</span><data value="28.00">$28.00</data></li>
-                <li><span>BBQ Squid</span><data value="18.00">$18.00</data></li>
-                <li><span>Veggie Spring Rolls (4 pcs)</span><data value="8.00">$8.00</data></li>
-                <li><span>Pork Spring Rolls (4 pcs)</span><data value="10.00">$10.00</data></li>
-                <li><span>Garlic Butter Mussels (6 pcs)</span><data value="16.00">$16.00</data></li>
-                <li><span>Fried Party Plate</span><data value="50.00">$50.00</data></li>
-                <li><span>Miso Soup</span><data value="4.00">$4.00</data></li>
-              </ul>
-            </details>
-
-            <details class="menu-category" id="stir-fry">
-              <summary><h2>Stir-Fry &amp; Noodles</h2><span class="menu-category-count">3 items</span></summary>
-              <p class="menu-category-note">Choose yakisoba or udon noodles.</p>
-              <ul class="menu-price-list">
-                <li><span>Chicken Stir-Fry</span><data value="24.00">$24.00</data></li>
-                <li><span>Beef or Shrimp Stir-Fry</span><data value="26.00">$26.00</data></li>
-                <li><span>Vegetable Stir-Fry</span><data value="20.00">$20.00</data></li>
+                <li><span>Poke Don / Chirashi Don <span class="menu-item-note">Salmon, tuna, crabmeat, avocado, cucumber, carrot, ajitama egg, tobiko, furikake, nitsume, onion chips, kizaminori</span></span><data value="26.00">$26.00</data></li>
+                <li><span>Salmon Don <span class="menu-item-note">Salmon 6 pcs, avocado, cucumber, furikake, nitsume, onion chips</span></span><data value="26.00">$26.00</data></li>
+                <li><span>Salmon + Tuna Don <span class="menu-item-note">Salmon 3 pcs, tuna 3 pcs, avocado, cucumber, furikake, nitsume, onion chips</span></span><data value="28.00">$28.00</data></li>
+                <li><span>Unagi Don <span class="menu-item-note">BBQ eel, avocado, cucumber, furikake, nitsume, chip nori</span></span><data value="26.00">$26.00</data></li>
+                <li><span>Chicken Karaage Don <span class="menu-item-note">Tempura chicken 6 pcs, spicy mayo, furikake, nitsume</span></span><data value="20.00">$20.00</data></li>
+                <li><span>Shrimp Tempura Don <span class="menu-item-note">Tempura shrimp 8 pcs, spicy mayo, furikake, nitsume</span></span><data value="22.00">$22.00</data></li>
               </ul>
             </details>
 
             <details class="menu-category" id="rice">
-              <summary><h2>Rice</h2><span class="menu-category-count">2 items</span></summary>
+              <summary><h2>Rice Plates</h2><span class="menu-category-count">7 items</span></summary>
+              <p class="menu-category-note">Every plate comes with rice and mixed vegetables.</p>
               <ul class="menu-price-list">
-                <li><span>Steamed Rice (1 cup)</span><data value="4.00">$4.00</data></li>
-                <li><span>Yakimeshi Rice</span><data value="18.00">$18.00</data></li>
+                <li><span>Teriyaki Chicken</span><data value="22.00">$22.00</data></li>
+                <li><span>Teriyaki Beef</span><data value="28.00">$28.00</data></li>
+                <li><span>Teriyaki Braised Pork</span><data value="26.00">$26.00</data></li>
+                <li><span>Teriyaki Salmon</span><data value="30.00">$30.00</data></li>
+                <li><span>Tonkatsu Pork</span><data value="24.00">$24.00</data></li>
+                <li><span>Lemon Garlic Snapper</span><data value="26.00">$26.00</data></li>
+                <li><span>Wafu Beef Steak</span><data value="46.00">$46.00</data></li>
+              </ul>
+            </details>
+
+            <details class="menu-category" id="yakimeshi">
+              <summary><h2>Yakimeshi (Fried Rice)</h2><span class="menu-category-count">2 items</span></summary>
+              <p class="menu-category-note">Add meat for $5. Add spicy mayo, nitsume, and furikake for $5.</p>
+              <ul class="menu-price-list">
+                <li><span>Egg &amp; Vegetable Fried Rice</span><data value="18.00">$18.00</data></li>
+                <li><span>Steamed Rice</span><data value="4.00">$4.00</data></li>
+              </ul>
+            </details>
+
+            <details class="menu-category" id="curry">
+              <summary><h2>Curry</h2><span class="menu-category-count">1 item</span></summary>
+              <p class="menu-category-note">Choose green or red curry. Choose chicken, beef, or pork. Choose mild, medium, or hot. Lemongrass, lime leaf, and galangal creamy coconut milk curry with basil, bamboo, carrot, and green and red bell pepper.</p>
+              <ul class="menu-price-list">
+                <li><span>Thai Coconut Curry <span class="menu-item-note">Green or red curry; chicken, beef, or pork; mild, medium, or hot</span></span><data value="28.00">$28.00</data></li>
               </ul>
             </details>
 
@@ -210,51 +213,55 @@
               <summary><h2>Lunch — Bento Box</h2><span class="menu-category-count">2 items</span></summary>
               <p class="menu-category-note">Available at lunch only.</p>
               <ul class="menu-price-list">
-                <li><span>Bento Plate A</span><data value="30.00">$30.00</data></li>
-                <li><span>Bento Plate B</span><data value="35.00">$35.00</data></li>
+                <li><span>Bento Plate A <span class="menu-item-note">Miso soup, house salad, 4-pc California roll, salmon, tuna and shrimp sushi, salmon and tuna sashimi</span></span><data value="30.00">$30.00</data></li>
+                <li><span>Bento Plate B <span class="menu-item-note">Miso soup, house salad, 4-pc California roll, salmon and tuna sushi; choice of beef, chicken, or pork with rice and stir-fry vegetables</span></span><data value="35.00">$35.00</data></li>
               </ul>
             </details>
 
-            <details class="menu-category" id="party-trays">
-              <summary><h2>Party Trays</h2><span class="menu-category-count">2 items</span></summary>
+            <details class="menu-category" id="stir-fry">
+              <summary><h2>Stir-Fry &amp; Noodles</h2><span class="menu-category-count">3 items</span></summary>
+              <p class="menu-category-note">Choose yakisoba or yaki-udon noodles.</p>
               <ul class="menu-price-list">
-                <li><span>Platter A (40 pcs)</span><data value="69.00">$69.00</data></li>
-                <li><span>Platter B (44 pcs)</span><data value="99.00">$99.00</data></li>
+                <li><span>Chicken or Pork Stir-Fry</span><data value="24.00">$24.00</data></li>
+                <li><span>Beef or Shrimp Stir-Fry</span><data value="26.00">$26.00</data></li>
+                <li><span>Vegetable Stir-Fry</span><data value="20.00">$20.00</data></li>
               </ul>
             </details>
 
             <details class="menu-category" id="desserts">
-              <summary><h2>Desserts</h2><span class="menu-category-count">1 item</span></summary>
+              <summary><h2>Desserts</h2><span class="menu-category-count">3 items</span></summary>
               <ul class="menu-price-list">
-                <li><span>Ice Cream (2 big scoops)</span><data value="7.00">$7.00</data></li>
+                <li><span>Crème Brûlée</span><data value="7.00">$7.00</data></li>
+                <li><span>Sticky Rice</span><data value="7.00">$7.00</data></li>
+                <li><span>Ice Cream <span class="menu-item-note">Mango, vanilla, or black sesame</span></span><data value="7.00">$7.00</data></li>
               </ul>
-              <p class="menu-category-note">Ask your server for available flavours.</p>
             </details>
 
             <details class="menu-category" id="drinks">
               <summary><h2>Drinks</h2><span class="menu-category-count">4 options</span></summary>
               <ul class="menu-price-list">
-                <li><span>Soda <span class="menu-item-note">Coke, Sprite, or ginger ale</span></span><data value="3.00">$3.00</data></li>
-                <li><span>Juice <span class="menu-item-note">Cranberry, orange, or iced tea</span></span><data value="3.00">$3.00</data></li>
-                <li><span>Hot Tea</span><data value="3.00">$3.00</data></li>
-                <li><span>Bubble Tea <span class="menu-item-note">Matcha or Thai</span></span><data value="7.00">$7.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/soft-drinks.jpg" alt="Soft Drinks" width="56" height="56" loading="lazy" decoding="async"><span>Soft Drinks <span class="menu-item-note">Coke, Diet Coke, Coke Zero, ginger ale, or Sprite</span></span><data value="3.00">$3.00</data></li>
+                <li><span>Juice <span class="menu-item-note">Orange, cranberry, or iced tea</span></span><data value="3.00">$3.00</data></li>
+                <li><span>Jasmine Hot Tea</span><data value="3.00">$3.00</data></li>
+                <li><span>Bubble Tea <span class="menu-item-note">Matcha-green or Thai-gold</span></span><data value="7.00">$7.00</data></li>
               </ul>
             </details>
 
             <details class="menu-category" id="alcohol">
-              <summary><h2>Alcohol</h2><span class="menu-category-count">7 items</span></summary>
+              <summary><h2>Beer, Wine &amp; Sake</h2><span class="menu-category-count">7 items</span></summary>
               <ul class="menu-price-list">
-                <li><span>Asahi (500 ml, 5%)</span><data value="11.00">$11.00</data></li>
-                <li><span>Sapporo (500 ml, 5%)</span><data value="11.00">$11.00</data></li>
-                <li><span>Heineken (330 ml, 5%)</span><data value="8.00">$8.00</data></li>
-                <li><span>Corona (330 ml, 4.6%)</span><data value="8.00">$8.00</data></li>
-                <li><span>Wine (6 oz) <span class="menu-item-note">Red or white</span></span><data value="8.00">$8.00</data></li>
-                <li><span>High Ball (1 oz)</span><data value="8.00">$8.00</data></li>
-                <li><span>Sake (2 oz)</span><data value="8.00">$8.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/asahi.jpg" alt="Asahi" width="56" height="56" loading="lazy" decoding="async"><span>Asahi <span class="menu-item-note">500 ml, 5%</span></span><data value="11.00">$11.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/sapporo.jpg" alt="Sapporo" width="56" height="56" loading="lazy" decoding="async"><span>Sapporo <span class="menu-item-note">500 ml, 5%</span></span><data value="11.00">$11.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/corona.jpg" alt="Corona" width="56" height="56" loading="lazy" decoding="async"><span>Corona <span class="menu-item-note">330 ml, 4.6%</span></span><data value="8.00">$8.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/heineken.jpg" alt="Heineken" width="56" height="56" loading="lazy" decoding="async"><span>Heineken <span class="menu-item-note">330 ml, 5%</span></span><data value="8.00">$8.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/wine.jpg" alt="Wine" width="56" height="56" loading="lazy" decoding="async"><span>Wine <span class="menu-item-note">6 oz, red or white</span></span><data value="8.00">$8.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/sake.jpg" alt="Sake" width="56" height="56" loading="lazy" decoding="async"><span>Sake <span class="menu-item-note">2 oz</span></span><data value="8.00">$8.00</data></li>
+                <li><img class="menu-item-thumb" src="images/menu/high-ball.jpg" alt="High Ball" width="56" height="56" loading="lazy" decoding="async"><span>High Ball <span class="menu-item-note">1 oz</span></span><data value="8.00">$8.00</data></li>
               </ul>
             </details>
           </div>
-          <p class="menu-source-note">Menu and prices transcribed from the restaurant’s menu pages. Prices may change; confirm with the restaurant when ordering.</p>
+          <p class="menu-source-note">Allergen notice: please tell your server about any allergies or dietary restrictions before ordering. Our kitchen handles gluten, shellfish, fish, egg, soy, sesame, dairy, and sulphites. Gluten-free ingredients are not suitable for celiac due to possible cross-contamination.</p>
+          <p class="menu-source-note">Menu and prices transcribed from the restaurant’s printed menu. Prices may change; confirm with the restaurant when ordering.</p>
         </div>
       </section>
     </main>
@@ -284,6 +291,8 @@
         </div>
         <div class="footer-block">
           <h3>About</h3>
+          <a href="index.html#daily-deals">Daily Deals</a>
+          <a href="happy-hour.html">Happy Hour</a>
           <a href="our-chef.html">Our Chef</a>
           <a href="our-story.html">Our Story</a>
           <a href="karaoke.html">Karaoke</a>

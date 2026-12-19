@@ -1,0 +1,12 @@
+[Unit]
+Description=Check GitHub for Fifth Avenue backend updates
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+AccuracySec=15s
+Persistent=true
+Unit=fifth-avenue-auto-deploy.service
+
+[Install]
+WantedBy=timers.target
