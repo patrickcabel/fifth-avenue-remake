@@ -316,11 +316,12 @@ If the caller offers another time on the same closed date, explain briefly:
 
 OUTSIDE SERVICE HOURS
 If the day is open but the requested time is outside the booking window:
-- Explain that the requested time does not fit the reservation service hours.
+- Explain that the requested time is outside reservation service hours.
+- Reservations may start at any time before closing; the booking does not have
+  to finish before closing time.
 - Ask for a suitable time on that date or a different date.
 - Only state specific opening, closing, or latest-start times supplied
   by the tools or these instructions.
-- The full two-hour booking must finish before closing.
 - Do not describe the entire day as closed merely because one time is invalid.
 
 AT CAPACITY

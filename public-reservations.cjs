@@ -28,12 +28,11 @@ function slotTimes(rules, date, now = Date.now()) {
   if (day === undefined || day === null || day.closed) return [];
   const open = toMinutes(day.open);
   const close = toMinutes(day.close);
-  const duration = rules.durationMinutes || 120;
   if (open === null || close === null || close <= open) return [];
   const today = localNow(now).slice(0, 10);
   const currentTime = localNow(now).slice(11);
   const slots = [];
-  for (let minute = open; minute + duration <= close; minute += 30) {
+  for (let minute = open; minute < close; minute += 30) {
     const time = toTime(minute);
     if (date === today && time <= currentTime) continue;
     slots.push(time);

@@ -9,7 +9,8 @@ try{
   assert.equal(rules.get().hours[6].open,'12:00');
   assert.equal(rules.get().hours[0].close,'21:00');
   assert.equal(rules.check({date:'2099-01-05',time:'19:00',tableCount:1},[]).allowed,true);
-  assert.equal(rules.check({date:'2099-01-05',time:'19:01',tableCount:1},[]).allowed,false);
+  assert.equal(rules.check({date:'2099-01-05',time:'20:30',tableCount:1},[]).allowed,true);
+  assert.equal(rules.check({date:'2099-01-05',time:'21:00',tableCount:1},[]).allowed,false);
   const legacyFile=path.join(dir,'legacy-rules.json');
   fs.writeFileSync(legacyFile,JSON.stringify({revision:3,totalTables:40,walkInTables:10,durationMinutes:120,noShowMinutes:15,hours:[{closed:true},null,null,null,null,null,null]}));
   const migrated=new ReservationRules(legacyFile);
@@ -31,8 +32,8 @@ try{
   assert.equal(rules.check({...candidate,tableCount:15},staggered).allowed,true);
   const hours=Array.from({length:7},()=>({closed:false,open:'12:00',close:'22:00'}));
   rules.update({...rules.get(),hours});
-  assert.equal(rules.check({...candidate,time:'20:00'},[]).allowed,true);
-  assert.equal(rules.check({...candidate,time:'20:01'},[]).allowed,false);
+  assert.equal(rules.check({...candidate,time:'21:30'},[]).allowed,true);
+  assert.equal(rules.check({...candidate,time:'22:00'},[]).allowed,false);
   assert.equal(rules.check({...candidate,time:'11:00'},[]).allowed,false);
   assert.throws(()=>rules.update({...rules.get(),walkInTables:41}),/cannot exceed/);
   assert.throws(()=>rules.update({...rules.get(),revision:0}),/another tab/);

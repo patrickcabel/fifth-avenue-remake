@@ -68,6 +68,10 @@ try {
   assert.equal(JSON.parse(call('get_reservation_status',{...lookup,reservationId:request.reservationId},'restart-callback').result).status,'confirmed');
   const slot=JSON.parse(call('check_reservation_slot',{date,time:'19:00',guests:4},'slot-check').result);
   assert.equal(slot.checked,true);assert.equal(slot.allowed,true);assert.equal(slot.reservableTables,30);
+  const lateSlot=JSON.parse(call('check_reservation_slot',{date,time:'20:30',guests:4},'late-slot-check').result);
+  assert.equal(lateSlot.allowed,true,'the last half-hour before closing is bookable');
+  const afterClose=JSON.parse(call('check_reservation_slot',{date,time:'21:00',guests:4},'after-close-slot-check').result);
+  assert.equal(afterClose.allowed,false,'a start at closing time is rejected');
   store.reservationRules.update({...store.reservationRules.get(),totalTables:1,walkInTables:0});
   const fullSlot=JSON.parse(call('check_reservation_slot',{date,time:'19:00',guests:4},'full-slot-check').result);
   assert.equal(fullSlot.allowed,false);

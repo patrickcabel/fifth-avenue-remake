@@ -74,7 +74,7 @@ class ReservationRules {
     let hoursAllowed=true;
     if(day===null)warnings.push('Reservation hours are not configured for this day.');
     else if(day.closed){hoursAllowed=false;warnings.push('Reservations are closed on this day.');}
-    else if(candidate.time<day.open||end>stamp(candidate.date,day.close)){hoursAllowed=false;warnings.push('The full two-hour booking must fit inside reservation service hours.');}
+    else if(candidate.time<day.open||candidate.time>=day.close){hoursAllowed=false;warnings.push('Reservations must start during service hours, before closing time.');}
     const capacityConfigured=rules.totalTables!==null&&rules.walkInTables!==null;
     const capacity=capacityConfigured?rules.totalTables-rules.walkInTables:null;
     const events=[];

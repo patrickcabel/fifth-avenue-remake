@@ -232,9 +232,11 @@ requests use one provisional table and require staff review of allocation.
 
 Default reservation service hours are Mon–Fri 11:00–21:00 and Sat–Sun 12:00–21:00,
 matching https://www.fifthavenuesushi.ca/location-hours/ (checked October 30, 2026).
-With two-hour bookings, the latest start is 19:00. Staff can set a
-same-day window or mark a day closed. The full two-hour booking must fit inside
-the window. Existing bookings are flagged rather than cancelled when rules change.
+Reservations can start up until closing time: any 30-minute slot before close is
+bookable, so the latest start is 20:30 for a 21:00 close. Staff can set a
+same-day window or mark a day closed. A booking does not have to finish before
+closing; its two-hour window still counts against capacity. Existing bookings
+are flagged rather than cancelled when rules change.
 No overnight windows are implemented. Individual tables, seats, and zones live on
 the host stand. The floor matches the hand-drawn seatmap: 5–8 by the door, 9–11
 and 13–15 flanking the centre aisle, 1–4 up the left column, 12 below the aisle,
