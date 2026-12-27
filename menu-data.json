@@ -491,14 +491,14 @@
   },
   {
     "id": "lunch-1",
-    "category": "Lunch ΓÇö Bento Box",
+    "category": "Lunch — Bento Box",
     "name": "Bento Plate A",
     "price": 3000,
     "available": true
   },
   {
     "id": "lunch-2",
-    "category": "Lunch ΓÇö Bento Box",
+    "category": "Lunch — Bento Box",
     "name": "Bento Plate B",
     "price": 3500,
     "available": true
@@ -527,7 +527,7 @@
   {
     "id": "desserts-1",
     "category": "Desserts",
-    "name": "Cr├¿me Br├╗l├⌐e",
+    "name": "Crème Brûlée",
     "price": 700,
     "available": true
   },

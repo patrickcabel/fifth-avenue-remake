@@ -7,8 +7,10 @@ for (const category of html.matchAll(/<details class="menu-category" id="([^"]+)
   if(category[1]==='alcohol') continue;
   const title=clean(category[2].match(/<h2>([\s\S]*?)<\/h2>/)[1]);
   let index=0;
-  for(const row of category[2].matchAll(/<li><span>([\s\S]*?)<\/span><data value="([\d.]+)">/g)) {
-    items.push({id:category[1]+'-'+(++index),category:title,name:itemName(row[1]),price:Math.round(Number(row[2])*100),available:true});
+  for(const row of category[2].matchAll(/<li>([\s\S]*?)<\/li>/g)) {
+    const price=row[1].match(/<data value="([\d.]+)">/);
+    if(!price) continue;
+    items.push({id:category[1]+'-'+(++index),category:title,name:itemName(row[1].slice(0,price.index)),price:Math.round(Number(price[1])*100),available:true});
   }
 }
 if(items.length<50) throw Error('Menu extraction incomplete');
