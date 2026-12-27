@@ -1,0 +1,22 @@
+# Caddy profile only. Used when the VM has a public IPv4 and ports 80/443 are
+# open; Cloudflare Tunnel users do not need this file.
+#
+# APP_DOMAIN comes from .env. Caddy obtains and renews the certificate itself.
+
+{$APP_DOMAIN} {
+	# No compression: the app streams server-sent events on /api/events and
+	# compression buffers them. Responses here are small JSON/HTML anyway.
+	reverse_proxy app:3000
+
+	header {
+		-Server
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Strict-Transport-Security "max-age=31536000"
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

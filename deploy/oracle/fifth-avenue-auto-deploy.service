@@ -1,0 +1,11 @@
+[Unit]
+Description=Deploy the latest Fifth Avenue backend from GitHub
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/sbin/fifth-avenue-auto-deploy
+TimeoutStartSec=15min
