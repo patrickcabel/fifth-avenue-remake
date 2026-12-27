@@ -1,5 +1,16 @@
 const crypto=require('node:crypto');
 const {validateEdit,localNow}=require('./reservation-validation.cjs');
+const {dayFor}=require('./public-reservations.cjs');
+function hoursForDay(rules,date) {
+  const day=dayFor(rules,date);
+  if(!day||day.closed) return {date,closed:true};
+  const valid=/^([01]\d|2[0-3]):[0-5]\d$/;
+  if(!valid.test(day.open||'')||!valid.test(day.close||'')||day.close<=day.open) return {date,closed:true};
+  return {date,closed:false,open:day.open,close:day.close};
+}
+function openAt(hours,time) {
+  return !hours.closed&&time>=hours.open&&time<hours.close;
+}
 function reservationWhen(r) {
   const date=new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',weekday:'long',year:'numeric',month:'long',day:'numeric'}).format(new Date(r.date+'T12:00:00Z'));
   const [hour,minute]=r.time.split(':').map(Number);
@@ -56,12 +67,14 @@ function handleReservationTool(store,name,args,callId,publish,normalizeName,norm
   if(name==='get_reservation_context') {
     const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Edmonton',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',weekday:'long',hourCycle:'h23'}).formatToParts(new Date()).map(p=>[p.type,p.value]));
     const rules=store.reservationRules.get();
-    return {today:parts.year+'-'+parts.month+'-'+parts.day,currentTime:parts.hour+':'+parts.minute,weekday:parts.weekday,timezone:'America/Edmonton',acceptsRequests:true,availabilityChecked:false,durationMinutes:rules.durationMinutes,noShowGraceMinutes:rules.noShowMinutes,instruction:'You may collect and submit a reservation request. Call check_reservation_slot after collecting date, time and party size. When the slot is available, the reservation is confirmed automatically on submission. Explain the two-hour table duration, that reservations can start up until closing time, and automatic cancellation 15 minutes after the booked time unless staff marks the guests arrived. Hours may be unconfigured: do not invent them.'};
+    const today=parts.year+'-'+parts.month+'-'+parts.day,currentTime=parts.hour+':'+parts.minute;
+    const todayHours=hoursForDay(rules,today);
+    return {today,currentTime,weekday:parts.weekday,timezone:'America/Edmonton',isOpenNow:openAt(todayHours,currentTime),todayHours,acceptsRequests:true,availabilityChecked:false,durationMinutes:rules.durationMinutes,noShowGraceMinutes:rules.noShowMinutes,instruction:'You may collect and submit a reservation request even when the restaurant is currently closed. Call check_reservation_slot after collecting date, time and party size. When the slot is available, the reservation is confirmed automatically on submission. Only slots within the day\'s service hours are bookable: the start time must be at or after opening and before closing. Open or closed right now does not change whether a booking can be submitted. Explain the two-hour table duration, that reservations can start up until closing time, and automatic cancellation 15 minutes after the booked time unless staff marks the guests arrived. Hours may be unconfigured: do not invent them.'};
   }
   if(name==='check_reservation_slot'){
     validateEdit({...args,name:'Reservation request',phone:'5550101',note:''});
     const check=store.reservationCheck({date:args.date,time:args.time,tableCount:1});
-    return {...check,tableAssignment:'Provisional one-table estimate; restaurant staff must assign the correct number of tables for this party.'};
+    return {...check,dayHours:hoursForDay(store.reservationRules.get(),args.date),tableAssignment:'Provisional one-table estimate; restaurant staff must assign the correct number of tables for this party.'};
   }
   if(name==='submit_reservation_request') {
     if(args.customerConfirmed!==true) throw Error('Read back the name, phone, date, time, party size and notes, then obtain explicit approval before submitting.');

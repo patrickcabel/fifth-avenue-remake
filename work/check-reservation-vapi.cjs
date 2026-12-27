@@ -2,6 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {ServiceStore}=require('../service-store.cjs');
 const {insertPending}=require('./legacy-pending.cjs');
 const {handleTools}=require('../vapi-webhook.cjs');
+const {localNow}=require('../reservation-validation.cjs');
 const dir=fs.mkdtempSync(path.join(__dirname,'store-test-reservation-'));
 try {
   let store=new ServiceStore(path.join(dir,'requests.json')),changes=0;
@@ -9,6 +10,12 @@ try {
   const context=JSON.parse(call('get_reservation_context').result);
   assert.match(context.today,/^\d{4}-\d{2}-\d{2}$/);
   assert.equal(context.availabilityChecked,false);
+  assert.equal(context.acceptsRequests,true);
+  assert.equal(typeof context.isOpenNow,'boolean');
+  assert.equal(context.todayHours.date,context.today);
+  assert.equal(context.todayHours.closed,false);
+  assert.match(context.todayHours.open,/^\d{2}:\d{2}$/);
+  assert.match(context.todayHours.close,/^\d{2}:\d{2}$/);
   const date=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
   const args={name:'Test Guest',phone:'403-555-0101',date,time:'19:00',guests:4,note:'Window preference',customerConfirmed:true};
   assert.ok(call('submit_reservation_request',{...args,customerConfirmed:false}).error);
@@ -78,5 +85,23 @@ try {
   assert.ok(call('submit_reservation_request',args,'full-slot-submit').error);
   store.reservationRules.update({...store.reservationRules.get(),hours:Array.from({length:7},()=>({closed:true}))});
   assert.equal(JSON.parse(call('check_reservation_slot',{date,time:'21:00',guests:4},'closed-slot-check').result).allowed,false);
-  console.log('PASS: Vapi reservation context, approval guard, idempotency, date validation, confirmation/decline, caller reservation cancellation, callback verification, selection, restart, independence from pickup pause');
+  const calgaryTime=localNow().slice(11,16);
+  const closedWindow=calgaryTime<'12:00'?{open:'18:00',close:'21:00'}:{open:'01:00',close:'04:00'};
+  const closedDate=new Date(Date.now()+14*86400000).toISOString().slice(0,10);
+  const insideTime=closedWindow.open==='18:00'?'18:30':'02:30';
+  const beforeOpen=closedWindow.open==='18:00'?'17:30':'00:30';
+  store.reservationRules.update({...store.reservationRules.get(),totalTables:30,walkInTables:0,hours:Array.from({length:7},()=>({closed:false,...closedWindow}))});
+  const closedNowContext=JSON.parse(call('get_reservation_context').result);
+  assert.equal(closedNowContext.isOpenNow,false,'current time outside configured hours reports closed');
+  assert.equal(closedNowContext.acceptsRequests,true,'booking is accepted while the restaurant is closed');
+  assert.deepEqual(closedNowContext.todayHours,{date:closedNowContext.today,closed:false,open:closedWindow.open,close:closedWindow.close});
+  const closedNowSlot=JSON.parse(call('check_reservation_slot',{date:closedDate,time:insideTime,guests:2},'closed-now-slot').result);
+  assert.equal(closedNowSlot.allowed,true,'in-hours slot is bookable while closed');
+  assert.deepEqual(closedNowSlot.dayHours,{date:closedDate,closed:false,open:closedWindow.open,close:closedWindow.close});
+  assert.equal(JSON.parse(call('check_reservation_slot',{date:closedDate,time:beforeOpen,guests:2},'closed-now-early').result).allowed,false,'slot before opening is rejected');
+  assert.equal(JSON.parse(call('check_reservation_slot',{date:closedDate,time:closedWindow.close,guests:2},'closed-now-close').result).allowed,false,'slot at closing is rejected');
+  const closedNowBooking=JSON.parse(call('submit_reservation_request',{name:'Closed Now Guest',phone:'403-555-0166',date:closedDate,time:insideTime,guests:2,note:'',customerConfirmed:true},'closed-now-booking').result);
+  assert.equal(closedNowBooking.status,'confirmed','reservation submits while the restaurant is closed');
+  assert.ok(call('submit_reservation_request',{name:'Closed Now Late',phone:'403-555-0167',date:closedDate,time:beforeOpen,guests:2,note:'',customerConfirmed:true},'closed-now-early-booking').error,'out-of-hours submission is rejected');
+  console.log('PASS: Vapi reservation context, approval guard, idempotency, date validation, confirmation/decline, caller reservation cancellation, callback verification, selection, restart, independence from pickup pause, closed-now booking within service hours');
 }finally{fs.rmSync(dir,{recursive:true,force:true});}
